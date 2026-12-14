@@ -443,11 +443,12 @@ let NATIVE=false,Nat=null;
 try{if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.registerPlugin){
   const R=n=>Capacitor.registerPlugin(n);Nat={fs:R('Filesystem'),share:R('Share'),settings:R('NativeSettings'),target:R('CapacitorShareTarget')};NATIVE=true}}catch(_){NATIVE=false;Nat=null}
 const blob64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
-async function nativeShareFile(blob,name,text){
+async function nativeShareFile(blob,name,text,onProg){
   // Por partes, para que los respaldos grandes (con audios) no saturen la memoria.
   const CH=3*1024*1024,path='compartir/'+name;
   const w=await Nat.fs.writeFile({path,data:await blob64(blob.slice(0,CH)),directory:'CACHE',recursive:true});
-  for(let i=CH;i<blob.size;i+=CH)await Nat.fs.appendFile({path,data:await blob64(blob.slice(i,i+CH)),directory:'CACHE'});
+  onProg&&onProg(Math.min(CH,blob.size),blob.size);
+  for(let i=CH;i<blob.size;i+=CH){await Nat.fs.appendFile({path,data:await blob64(blob.slice(i,i+CH)),directory:'CACHE'});onProg&&onProg(Math.min(i+CH,blob.size),blob.size)}
   try{await Nat.share.share(Object.assign({files:[w.uri],dialogTitle:name},text?{text}:{}));return true}
   catch(e){if(/cancel/i.test(String(e&&e.message)))return false;throw e}
 }
@@ -1313,7 +1314,7 @@ A.bkMake=async t=>{
    en ese caso se guarda en Descargas y se explica cómo subirlo desde la app de Proton Drive. */
 const SHARE_MAX=48*1024*1024;
 async function shareBackup(blob,name){
-  if(NATIVE)return saveFile(blob,name,{share:true}); // la app de Android no tiene el límite de 50 MB
+  if(NATIVE)return nativeShareBackup(blob,name); // la app de Android no tiene el límite de 50 MB
   let err=null;
   if(blob.size>SHARE_MAX)err=new Error('big');
   else{const r=await saveFile(blob,name,{share:true,noFallback:true});if(r===true||r===false)return;err=r}
@@ -1327,6 +1328,24 @@ async function shareBackup(blob,name){
       <li>Busca en <b>Descargas</b> el archivo <b>${esc(safeName(name))}</b> y tócalo.</li>
       <li>Cuando termine de subir, puedes borrarlo de Descargas: en Proton queda a salvo y cifrado.</li></ol></div>
     <div class="stack" style="margin-top:14px"><button class="btn primary" data-act="closeSheet">Entendido</button></div>`);
+}
+/* App de Android: copiar un respaldo grande al archivo que se comparte tarda (unos segundos por cada 10 MB),
+   así que se muestra el avance; si algo falla, se dice qué pasó en vez de quedarse quieto. */
+let bkSharing=false;
+async function nativeShareBackup(blob,name){
+  if(bkSharing)return;bkSharing=true;
+  progress('Preparando el envío…',`Copiando el respaldo (${fmtSize(blob.size)}) para Proton Drive`);
+  try{
+    const ok=await nativeShareFile(blob,safeName(name),null,(a,b)=>setProg(a,b,`Copiando el respaldo: ${fmtSize(a)} de ${fmtSize(b)}`));
+    closeSheet();
+    if(ok)toast('Si elegiste Proton Drive, revisa que termine de subirse en esa app.');
+  }catch(e){
+    const msg=String((e&&(e.message||e.name))||e||'').slice(0,160);
+    sheet(`<h2>No se pudo enviar</h2><p class="muted">Android no dejó enviar el respaldo${msg?`: <span class="small">${esc(msg)}</span>`:''}.</p>
+      <div class="alert info small">Revisa que el teléfono tenga espacio libre (al menos el doble de ${fmtSize(blob.size)}) e inténtalo de nuevo.</div>
+      <div class="stack" style="margin-top:14px"><button class="btn primary" id="bkRetry">Intentar de nuevo</button><button class="btn ghost" data-act="closeSheet">Cerrar</button></div>`);
+    const r=$('#bkRetry');if(r)r.onclick=()=>{bkSharing=false;nativeShareBackup(blob,name)};
+  }finally{bkSharing=false}
 }
 async function restoreFrom(file,{setup}={}){
   const pw=await askPw('Restaurar respaldo','Escribe la contraseña con la que se hizo ese respaldo.','Abrir respaldo');if(!pw)return false;
