@@ -7,6 +7,8 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,3 +34,8 @@ jobs:
           name: froid-sin-firmar-${{ github.run_number }}
           path: android/app/build/outputs/apk/release/*.apk
           retention-days: 14
+      # Borrador privado (solo visible para el dueño del repo): de aquí se toma el APK para firmarlo.
+      - name: Guardar APK en un borrador de release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "apk-${{ github.run_number }}" android/app/build/outputs/apk/release/*.apk --draft --target "${{ github.sha }}" --title "APK sin firmar ${{ github.run_number }}" --notes "Sin firmar. No instalar directamente."
