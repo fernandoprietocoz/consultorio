@@ -424,8 +424,8 @@ const safeName=s=>String(s||'archivo').replace(/[\\/:*?"<>|]/g,'').trim()||'arch
 async function saveFile(blob,name,opts={}){
   name=safeName(name);const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
   if(opts.share&&navigator.canShare&&navigator.canShare({files:[f]})){
-    try{await navigator.share(Object.assign({files:[f]},opts.text?{text:opts.text}:{}));return true}catch(e){if(e&&e.name==='AbortError')return false}
-  }
+    try{await navigator.share(Object.assign({files:[f]},opts.text?{text:opts.text}:{}));return true}catch(e){if(e&&e.name==='AbortError')return false;if(opts.noFallback)return e||new Error('share')}
+  }else if(opts.share&&opts.noFallback)return new Error('noshare');
   const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
   toast('Guardado en Descargas: '+name);return true;
 }
@@ -1135,10 +1135,28 @@ A.bkMake=async t=>{
     sheet(`<h2>Respaldo listo</h2><p class="muted">${fmtSize(blob.size)} · cifrado con tu contraseña.</p>
       <div class="stack">${mode==='share'?`<div class="alert info small">En la siguiente pantalla elige <b>Proton Drive</b> (o “Subir a Drive” de Proton) y guárdalo en una carpeta, por ejemplo “Respaldos consultorio”.</div><button class="btn primary" id="bkGo">Enviar a Proton Drive</button>`:''}
       <button class="btn ${mode==='share'?'ghost':'primary'}" id="bkDl">Guardar en Descargas</button><button class="btn ghost" data-act="closeSheet">Listo</button></div>`);
-    const go=$('#bkGo');if(go)go.onclick=()=>saveFile(blob,name,{share:true});
+    const go=$('#bkGo');if(go)go.onclick=()=>shareBackup(blob,name);
     $('#bkDl').onclick=()=>saveFile(blob,name);
   }catch(e){closeSheet();toast(e&&e.name==='QuotaExceededError'?'No hay espacio en el teléfono para crear el respaldo.':'No se pudo crear el respaldo.')}
 };
+/* Chrome en Android no deja compartir archivos de más de 50 MB (y a veces falla con archivos grandes):
+   en ese caso se guarda en Descargas y se explica cómo subirlo desde la app de Proton Drive. */
+const SHARE_MAX=48*1024*1024;
+async function shareBackup(blob,name){
+  let err=null;
+  if(blob.size>SHARE_MAX)err=new Error('big');
+  else{const r=await saveFile(blob,name,{share:true,noFallback:true});if(r===true||r===false)return;err=r}
+  saveFile(blob,name);
+  const why=err.message==='big'?`Tu respaldo pesa ${fmtSize(blob.size)} y Android no deja enviar archivos de más de 50 MB desde el navegador.`:err.message==='noshare'?'Este navegador no deja enviar archivos a otras apps.':`Android no dejó enviarlo directo${err.name&&err.name!=='Error'?` (${esc(err.name)})`:''}.`;
+  sheet(`<h2>Súbelo desde Proton Drive</h2><p class="muted">${why} Ya lo guardé en <b>Descargas</b> como <b>${esc(safeName(name))}</b>.</p>
+    <div class="card small"><ol style="margin:0;padding-left:20px;line-height:1.6">
+      <li>Abre la app <b>Proton Drive</b>.</li>
+      <li>Entra a la carpeta donde guardas tus respaldos (por ejemplo “Respaldos consultorio”).</li>
+      <li>Toca el botón <b>+</b> y elige <b>Subir archivo</b>.</li>
+      <li>Busca en <b>Descargas</b> el archivo <b>${esc(safeName(name))}</b> y tócalo.</li>
+      <li>Cuando termine de subir, puedes borrarlo de Descargas: en Proton queda a salvo y cifrado.</li></ol></div>
+    <div class="stack" style="margin-top:14px"><button class="btn primary" data-act="closeSheet">Entendido</button></div>`);
+}
 async function restoreFrom(file,{setup}={}){
   const pw=await askPw('Restaurar respaldo','Escribe la contraseña con la que se hizo ese respaldo.','Abrir respaldo');if(!pw)return false;
   progress('Abriendo respaldo…','Descifrando');
