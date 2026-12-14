@@ -520,22 +520,32 @@ function vWelcome(){
   </div>`;
 }
 A.enter=()=>{location.hash='menu'};
+// Cada minuto actualiza el menú para que el saludo cuente solo las sesiones que quedan
+setInterval(()=>{if(Vault.unlocked()&&route()==='menu'&&!document.querySelector('.sheet-wrap,.dlg-wrap'))render()},60000);
 
 /* ============ Menú ============ */
 function vMenu(){
   const t=today();const hoy=occurrences(t,t).filter(o=>ACT.has(o.estado));
   const fin=t===lastDay(mesKey(t));
   const d=new Date();
+  // Una sesión ya pasó cuando terminó (50 min) o ya se marcó asistió / no asistió
+  const ahora=d.getHours()*60+d.getMinutes();const pasada=o=>o.estado!=='programada'||toMin(o.hora)+50<=ahora;
+  const quedan=hoy.filter(o=>!pasada(o)).length,hechas=hoy.length-quedan;
+  const ses=n=>`${n} ${n===1?'sesión':'sesiones'}`;
+  const saludo=!hoy.length?['tranquilo','Día libre. Yo cuido la agenda.']
+    :!quedan?['feliz',`¡Terminaste por hoy! ${hoy.length===1?'Tu sesión ya pasó':'Ya pasaron tus '+ses(hoy.length)}. Descansa, yo llevo las cuentas.`]
+    :!hechas?['atento',`${d.getHours()<12?'¡Buen día!':'¡Hola!'} Hoy tienes ${ses(quedan)}. Yo llevo las cuentas.`]
+    :['atento',`Te ${quedan===1?'queda':'quedan'} ${ses(quedan)} hoy. Yo llevo las cuentas.`];
   return `<div class="hero"><div class="top" style="padding-bottom:0"><div class="grow"></div><button class="icon-btn" data-act="go" data-to="config" aria-label="Configuración">${ICON.gear}</button></div>
   <div class="hello"><div class="muted">${esc(fmtLong(t))}</div><h2>Hola${cfg('nombre')?', '+esc(cfg('nombre')):''}</h2></div>
-    <div class="wrap" style="margin-top:6px">${say(hoy.length?'atento':'tranquilo',hoy.length?`${new Date().getHours()<12?'¡Buen día!':'¡Hola!'} Hoy tienes ${hoy.length} ${hoy.length===1?'sesión':'sesiones'}. Yo llevo las cuentas.`:'Día libre. Yo cuido la agenda.')}</div></div>
+    <div class="wrap" style="margin-top:6px">${say(saludo[0],saludo[1])}</div></div>
   <div class="wrap stack" style="margin-top:14px">
     ${!S.cfg.ultimoRespaldo||(Date.now()-new Date(S.cfg.ultimoRespaldo))>7*864e5?banner('sorprendido',`${S.cfg.ultimoRespaldo?'Hace más de una semana que no respaldas.':'Aún no tienes un respaldo.'} <button class="link" data-act="go" data-to="config">Respaldar en Proton Drive</button>`):''}
     ${parseD(t).getDate()===15&&Object.values(S.pac).some(p=>p.pago==='quincenal'&&(!p.fin||p.fin>=t))?banner('complice',`Hoy es 15: toca cobrar la quincena a ${esc(Object.values(S.pac).filter(p=>p.pago==='quincenal'&&(!p.fin||p.fin>=t)).map(p=>first(p.nombre)).join(', '))}. <button class="link" data-act="go" data-to="cuentas">Ver cuentas</button>`):''}
     ${fin?banner('complice',`Fin de mes: ¿emitimos los recibos en SUNAT? <button class="link" data-act="goRecibos">Ver recibos</button>`):''}
     <div class="card">
-      <div class="row between"><b>Hoy</b><span class="muted small">${hoy.length} ${hoy.length===1?'sesión':'sesiones'}</span></div>
-      ${hoy.length?`<div class="today-list">${hoy.map(o=>`<div class="r" data-act="openSes" data-k="${esc(o.key)}" style="cursor:pointer"><b style="width:78px;white-space:nowrap">${fmtH(o.hora)}</b><span class="dot ${o.modalidad==='virtual'?'vir':'pres'}"></span><span class="grow">${esc(o.p.nombre)}</span></div>`).join('')}</div>`:`<div class="muted small" style="margin-top:6px">No tienes sesiones hoy.</div>`}
+      <div class="row between"><b>Hoy</b><span class="muted small">${hechas&&quedan?`${quedan===1?'Queda':'Quedan'} ${quedan} de ${hoy.length}`:ses(hoy.length)}</span></div>
+      ${hoy.length?`<div class="today-list">${hoy.map(o=>`<div class="r" data-act="openSes" data-k="${esc(o.key)}" style="cursor:pointer${pasada(o)?';opacity:.5':''}"><b style="width:78px;white-space:nowrap">${fmtH(o.hora)}</b><span class="dot ${o.modalidad==='virtual'?'vir':'pres'}"></span><span class="grow">${esc(o.p.nombre)}</span></div>`).join('')}</div>`:`<div class="muted small" style="margin-top:6px">No tienes sesiones hoy.</div>`}
     </div>
     <div class="card menu-item m1" data-act="go" data-to="calendario"><div class="ico">${ICON.mCal}</div><div class="grow"><h3>Calendario</h3><div class="muted small">Semana y día con tus pacientes</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
     <div class="card menu-item m2" data-act="go" data-to="pacientes"><div class="ico">${ICON.mPac}</div><div class="grow"><h3>Pacientes</h3><div class="muted small">${Object.values(S.pac).filter(p=>estadoPac(p,t)==='activo').length} activos${Object.values(S.pac).some(p=>estadoPac(p,t)==='pausa')?` · ${Object.values(S.pac).filter(p=>estadoPac(p,t)==='pausa').length} en pausa`:''}</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
