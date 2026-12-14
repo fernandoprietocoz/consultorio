@@ -503,7 +503,7 @@ function vCal(){
   let label;
   if(isW){const m=mondayOf(c.date),e=addD(m,6);const a=parseD(m),b=parseD(e);label=a.getMonth()===b.getMonth()?`${a.getDate()}–${b.getDate()} ${MESES[b.getMonth()].slice(0,3)}`:`${a.getDate()} ${MESES[a.getMonth()].slice(0,3)} – ${b.getDate()} ${MESES[b.getMonth()].slice(0,3)}`}
   else{const d=parseD(c.date);label=`${D3[dow(c.date)]} ${d.getDate()} ${MESES[d.getMonth()].slice(0,3)}`}
-  return topbar('Calendario','menu',`<button class="btn ghost sm" data-act="calToday">Hoy</button>`)+
+  return topbar('Calendario','menu',`<button class="btn ghost sm" data-act="gcOpen" aria-label="Enviar a Google Calendar">${MI.gcal}</button><button class="btn ghost sm" data-act="calToday">Hoy</button>`)+
   `<div class="calbar"><div class="seg" style="width:150px;flex:none"><button class="${isW?'on':''}" data-act="calMode" data-m="semana">Semana</button><button class="${!isW?'on':''}" data-act="calMode" data-m="dia">Día</button></div><button class="icon-btn" style="width:36px;height:36px" data-act="calNav" data-n="-1">${ICON.back}</button><div class="lbl" style="text-align:center;font-size:15px">${esc(label)}</div><button class="icon-btn" style="width:36px;height:36px" data-act="calNav" data-n="1">${ICON.next}</button></div>
   ${isW?vWeek():vDay()}
   <button class="fab" data-act="addSes" aria-label="Agregar sesión">${ICON.plus}</button>`;
@@ -558,6 +558,7 @@ function openSession(key,panel){
       ${COBRA.has(o.estado)&&p.pago==='sesion'&&costo(o)>0?(pg?`<div class="alert ok">Sesión pagada · ${money(pg.monto)} (${fmtShort(pg.fecha)})</div>`:`<button class="btn soft" data-act="sesPay" data-k="${esc(key)}">Registrar pago de esta sesión · ${money(costo(o))}</button>`):''}
       <div class="row" style="gap:16px;justify-content:center;margin-top:6px;flex-wrap:wrap">
         <button class="link" data-act="openPac" data-id="${esc(p.id)}">Ver ficha</button>
+        ${!gcPlugin()&&o.estado==='programada'&&o.start>new Date()?`<button class="link" data-act="gcOne" data-k="${esc(key)}">Añadir a Google Calendar</button>`:''}
         ${o.extra?`<button class="link" style="color:var(--bad)" data-act="sesDelExtra" data-k="${esc(key)}">Eliminar sesión</button>`:(ov?`<button class="link" style="color:var(--ink2)" data-act="sesReset" data-k="${esc(key)}">Deshacer cambios</button>`:'')}
       </div></div>`;
   }else if(panel==='cancel'){
@@ -582,6 +583,68 @@ function openSession(key,panel){
   <div class="row" style="gap:6px;margin:12px 0 16px;flex-wrap:wrap">${modChip(o.modalidad)}${estChip(o)}${o.movida?`<span class="chip gray">Movida desde ${esc(fmtShort(o.fechaOrig))} ${fmtH(o.horaOrig)}</span>`:''}${o.extra?'<span class="chip gray">Sesión extra</span>':''}${esPrimeraGratis(o)?'<span class="chip ok">Primera sesión · sin costo</span>':''}</div>${body}`);
 }
 A.openSesK=t=>openSession(t.dataset.k);
+/* ============ Google Calendar (envío manual) ============ */
+// En la app Android escribe en el calendario del teléfono (que se sincroniza con Google) y corrige solo lo que cambió.
+// En la versión web solo puede abrir un evento listo para guardar, sesión por sesión.
+const GC_FMT={inicial:'Inicial',nombre:'Nombre de pila',sesion:'Solo «Sesión»'};
+let gcP;const gcPlugin=()=>{if(gcP!==undefined)return gcP;const C=window.Capacitor;gcP=null;if(C&&C.isNativePlatform&&C.isNativePlatform())gcP=C.registerPlugin?C.registerPlugin('CapacitorCalendar'):(C.Plugins&&C.Plugins.CapacitorCalendar)||null;return gcP};
+const gcState=()=>Object.assign({fmt:'inicial',semanas:8,map:{}},S.cfg.gcal||{});
+function gcTitle(o,fmt){const n=first(o.p.nombre);const who=fmt==='nombre'?n:fmt==='sesion'?'':(n?n[0].toUpperCase()+'.':'');return `Sesión${who?' · '+who:''}${o.modalidad==='virtual'?' (virtual)':''}`}
+function gcWanted(semanas){const now=new Date();return occurrences(today(),addD(today(),7*semanas)).filter(o=>o.estado==='programada'&&o.start>now)}
+const gcUtc=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+function gcLink(o){const s=o.start,e=new Date(s.getTime()+50*60000);
+  return 'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:gcTitle(o,gcState().fmt),dates:gcUtc(s)+'/'+gcUtc(e),details:'Desde Froid'}).toString()}
+A.gcOne=t=>{const o=findOcc(t.dataset.k);if(!o)return;window.open(gcLink(o),'_blank','noopener')};
+async function gcSaveCfg(g){const c=clone(S.cfg)||{};c.gcal=g;await setDoc('config/app',c)}
+async function openGcal(){
+  const g=gcState();const P=gcPlugin();
+  const fmtSeg=`<div><label class="f">Cómo aparece el paciente en Google</label><div class="seg">${Object.entries(GC_FMT).map(([k,v])=>`<button class="${g.fmt===k?'on':''}" data-act="gcFmt" data-v="${k}">${v}</button>`).join('')}</div><div class="muted small" style="margin-top:6px">Ejemplo: «${esc(gcTitle({p:{nombre:'María'},modalidad:'presencial'},g.fmt))}». Google sí verá este texto, por eso la inicial es lo más privado.</div></div>`;
+  const head=`<div class="row between" style="align-items:flex-start"><h2>Google Calendar</h2><button class="icon-btn" data-act="closeSheet" aria-label="Cerrar">${ICON.x}</button></div>`;
+  if(!P){
+    sheet(`${head}<div class="stack" style="margin-top:12px">${say('atento','En esta versión solo puedo pasarte <b>una sesión a la vez</b>: abre una sesión del calendario y toca <b>Añadir a Google Calendar</b>. En la app de Android, un solo botón manda todo y corrige lo que cambió.')}${fmtSeg}<button class="btn ghost" data-act="closeSheet">Entendido</button></div>`);return}
+  let cals=[];
+  try{const r=await P.requestFullCalendarAccess();if(r&&r.result&&r.result!=='granted'){sheet(`${head}<div class="stack" style="margin-top:12px">${say('sorprendido','Hmm… necesito permiso para usar tu calendario. Actívalo en <b>Ajustes → Aplicaciones → Froid → Permisos → Calendario</b>.')}<button class="btn primary" data-act="gcOpen">Intentar de nuevo</button></div>`);return}
+    cals=((await P.listCalendars()).calendars||[]).filter(c=>c.allowsContentModifications!==false&&c.isImmutable!==true);
+  }catch(e){toast('No pude abrir el calendario del teléfono.');return}
+  const gmail=c=>/@(gmail|googlemail)\.com$/i.test(c.accountName||'')||/google/i.test((c.source&&c.source.type)||'');
+  cals.sort((a,b)=>gmail(b)-gmail(a));
+  const sel=g.calId&&cals.find(c=>c.id===g.calId)?g.calId:(cals[0]&&cals[0].id);
+  const n=gcWanted(g.semanas).length;
+  sheet(`${head}<div class="stack" style="margin-top:12px">
+    <div class="small">Manda a tu Google Calendar las sesiones programadas de las próximas <b>${g.semanas} semanas</b>. Si moviste o cancelaste alguna, la corrijo allá también. Tus otros eventos de Google no se tocan.</div>
+    <div><label class="f">Calendario</label><select class="in" id="gcCal">${cals.map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(c.title||c.internalTitle||'Calendario')}${c.accountName&&c.accountName!==c.title?' · '+esc(c.accountName):''}</option>`).join('')}</select></div>
+    <div><label class="f">Semanas hacia adelante</label><div class="seg">${[4,8,12].map(w=>`<button class="${+g.semanas===w?'on':''}" data-act="gcWeeks" data-v="${w}">${w}</button>`).join('')}</div></div>
+    ${fmtSeg}
+    ${g.last?`<div class="muted small">Último envío: ${esc(new Date(g.last).toLocaleString('es-PE',{dateStyle:'medium',timeStyle:'short'}))}</div>`:''}
+    <button class="btn primary" data-act="gcSync" ${cals.length?'':'disabled'}>Enviar a Google Calendar (${n} ${n===1?'sesión':'sesiones'})</button>
+    ${cals.length?'':'<div class="alert warn small">No encontré calendarios en el teléfono. Revisa que tu cuenta de Google esté agregada en Ajustes → Cuentas.</div>'}
+  </div>`);
+}
+A.gcOpen=()=>openGcal();
+A.gcFmt=async t=>{const g=gcState();g.fmt=t.dataset.v;const cal=$('#gcCal');if(cal)g.calId=cal.value;try{await gcSaveCfg(g);openGcal()}catch(_){}};
+A.gcWeeks=async t=>{const g=gcState();g.semanas=+t.dataset.v;const cal=$('#gcCal');if(cal)g.calId=cal.value;try{await gcSaveCfg(g);openGcal()}catch(_){}};
+A.gcSync=async t=>{
+  const P=gcPlugin();if(!P)return;const g=gcState();const calId=$('#gcCal').value;
+  if(g.calId&&g.calId!==calId){ // cambió de calendario: borra lo enviado al anterior
+    const ids=Object.values(g.map).map(x=>x.id);if(ids.length)try{await P.deleteEventsById({ids})}catch(_){}
+    g.map={};
+  }
+  g.calId=calId;t.disabled=true;t.textContent='Enviando…';
+  const now=Date.now(),want=gcWanted(g.semanas),keep={};let nuevas=0,cambios=0,borradas=0,fallos=0;
+  for(const o of want){
+    const s=o.start.getTime(),e=s+50*60000,title=gcTitle(o,g.fmt),sig=`${s}|${title}`,prev=g.map[o.key];
+    if(prev&&prev.sig===sig){keep[o.key]=prev;continue}
+    if(prev){try{await P.modifyEvent({id:prev.id,calendarId:calId,title,startDate:s,endDate:e});keep[o.key]={id:prev.id,sig,s};cambios++;continue}catch(_){}}
+    try{const r=await P.createEvent({calendarId:calId,title,startDate:s,endDate:e,description:'Desde Froid'});keep[o.key]={id:r.id,sig,s};prev?cambios++:nuevas++}catch(_){fallos++}
+  }
+  const gone=Object.entries(g.map).filter(([k,x])=>!keep[k]&&x.s>now).map(([,x])=>x.id); // ya no van (canceladas, movidas fuera del rango, altas)
+  if(gone.length){try{const r=await P.deleteEventsById({ids:gone});borradas=((r&&r.result&&r.result.deleted)||gone).length}catch(_){fallos++}}
+  g.map=keep;g.last=new Date().toISOString();
+  try{await gcSaveCfg(g)}catch(_){}
+  closeSheet();
+  const parts=[nuevas&&`${nuevas} ${nuevas===1?'nueva':'nuevas'}`,cambios&&`${cambios} ${cambios===1?'cambiada':'cambiadas'}`,borradas&&`${borradas} ${borradas===1?'borrada':'borradas'}`].filter(Boolean);
+  toast(fallos?`Hmm… ${fallos} no se pudieron enviar. Intenta de nuevo.`:parts.length?`¡Listo! Google Calendar: ${parts.join(', ')}.`:'¡Listo! Google Calendar ya estaba al día.');
+};
 A.sesPanel=t=>openSession(t.dataset.k,t.dataset.p);
 A.sesSet=async t=>{const o=findOcc(t.dataset.k);const e=t.dataset.e;try{await saveOv(o,{estado:e});closeSheet();toast({asistio:'Marcada: asistió',no_asistio:'Marcada: no asistió (se cobra)',cancelo:'Cancelada sin cobro',cancelo_tarde:'Cancelada · se cobra'}[e])}catch(_){}};
 A.sesMod=async t=>{const o=findOcc(t.dataset.k);const nv=o.modalidad==='virtual'?'presencial':'virtual';try{await saveOv(o,{modalidad:nv===(o.p.modalidad||'presencial')?null:nv});closeSheet();toast('Esta sesión ahora es '+nv)}catch(_){}};
@@ -914,6 +977,7 @@ const MI={
  texto:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
  nota:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
  rec:'<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="7" fill="#E5484D"/></svg>',
+ gcal:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M10 15.5h5M13 13l2.5 2.5L13 18"/></svg>',
  lock:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
 };
 function pacTabs(id,on){return `<div class="seg" style="margin-top:14px"><button class="${on==='gen'?'on':''}" data-act="pacTab" data-id="${esc(id)}" data-t="gen">Datos generales</button><button class="${on==='clin'?'on':''}" data-act="pacTab" data-id="${esc(id)}" data-t="clin">Datos clínicos</button></div>`}
