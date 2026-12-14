@@ -421,8 +421,33 @@ function hydrate(root){if(!root)return;root.querySelectorAll('[data-blob]').forE
 function dropFile(id){if(!id)return;if(blobURLs.has(id)){URL.revokeObjectURL(blobURLs.get(id));blobURLs.delete(id)}Vault.delFile(id).catch(()=>{})}
 const safeName=s=>String(s||'archivo').replace(/[\\/:*?"<>|]/g,'').trim()||'archivo';
 /* Guarda o comparte un archivo fuera de la app (sale sin cifrar: se avisa antes donde corresponde). */
+/* ============ App de Android (Capacitor) ============ */
+const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const Nat=NATIVE?{fs:Capacitor.registerPlugin('Filesystem'),share:Capacitor.registerPlugin('Share'),settings:Capacitor.registerPlugin('NativeSettings'),target:Capacitor.registerPlugin('CapacitorShareTarget')}:null;
+const blob64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+async function nativeShareFile(blob,name,text){
+  const w=await Nat.fs.writeFile({path:'compartir/'+name,data:await blob64(blob),directory:'CACHE',recursive:true});
+  try{await Nat.share.share(Object.assign({files:[w.uri],dialogTitle:name},text?{text}:{}));return true}
+  catch(e){if(/cancel/i.test(String(e&&e.message)))return false;throw e}
+}
+async function openAppSettings(){try{await Nat.settings.openAndroid({option:'application_details'})}catch(_){toast('Abre Ajustes → Aplicaciones → Froid → Permisos.')}}
+async function nativeShareIn(ev){
+  const items=[];const now=new Date().toISOString();
+  for(const f of (ev&&ev.files)||[]){
+    try{const path=String(f.uri||'');const url=Capacitor.convertFileSrc(path.startsWith('/')?'file://'+path:path);
+      const data=await (await fetch(url)).arrayBuffer();items.push({name:f.name||'archivo',type:f.mimeType||'',data,recibido:now});
+      if(path.startsWith('/'))Nat.fs.deleteFile({path:'file://'+path}).catch(()=>{});
+    }catch(_){}
+  }
+  const txt=[ev&&ev.title,...((ev&&ev.texts)||[])].filter(Boolean).join('\n');
+  if(!items.length&&txt)items.push({name:'texto compartido.txt',type:'text/plain',data:new TextEncoder().encode(txt).buffer,recibido:now});
+  for(const it of items)await Vault.inboxAdd(it);
+  if(items.length&&Vault.unlocked())checkInbox();
+}
 async function saveFile(blob,name,opts={}){
-  name=safeName(name);const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
+  name=safeName(name);
+  if(NATIVE){try{return await nativeShareFile(blob,name,opts.text)}catch(_){toast('No se pudo compartir el archivo.');return false}}
+  const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
   if(opts.share&&navigator.canShare&&navigator.canShare({files:[f]})){
     try{await navigator.share(Object.assign({files:[f]},opts.text?{text:opts.text}:{}));return true}catch(e){if(e&&e.name==='AbortError')return false}
   }
@@ -432,6 +457,7 @@ async function saveFile(blob,name,opts={}){
 
 /* ============ Interfaz: utilidades ============ */
 const A={};
+A.appSettings=()=>openAppSettings();
 document.addEventListener('click',e=>{if(e.target.matches&&e.target.matches('input[type=file]'))return;const t=e.target.closest('[data-act]');if(!t)return;const f=A[t.dataset.act];if(f)f(t,e)});
 function toast(m){document.querySelectorAll('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
 function sheet(html){closeSheet();const w=document.createElement('div');w.className='sheet-wrap';w.innerHTML=`<div class="sheet-bg" data-act="closeSheet"></div><div class="sheet"><div class="grab"></div>${html}</div>`;document.body.appendChild(w);bindFiles(w);hydrate(w);setTimeout(()=>w.classList.add('on'),30);return w.querySelector('.sheet')}
@@ -980,12 +1006,15 @@ async function micHelp(pid,e){
   const name=(e&&e.name)||'';let st='';
   try{if(navigator.permissions){st=(await navigator.permissions.query({name:'microphone'})).state}}catch(_){}
   let titulo,intro,pasos;
-  if(name==='NotFoundError'||name==='OverconstrainedError'){
+  if(NATIVE&&(name==='NotAllowedError'||name==='SecurityError'||!name)){
+    titulo='Froid necesita permiso para el micrófono';intro='Lo negaste antes, así que Android ya no lo vuelve a preguntar. Se activa en un minuto:';
+    pasos=['Toca <b>Abrir ajustes de Froid</b>.','Entra en <b>Permisos</b> → <b>Micrófono</b>.','Elige <b>Permitir solo mientras se usa la app</b>.','Vuelve a Froid y toca <b>Intentar de nuevo</b>.'];
+  }else if(name==='NotFoundError'||name==='OverconstrainedError'){
     titulo='No encuentro un micrófono';intro='El teléfono no le muestra ningún micrófono a Froid.';
     pasos=['Si tienes audífonos o un parlante Bluetooth conectado, desconéctalo y vuelve a intentar.','Si sigue igual, reinicia el teléfono.'];
   }else if(name==='NotReadableError'||name==='AbortError'){
     titulo='El micrófono está ocupado o apagado';intro='Android no deja que Froid use el micrófono en este momento.';
-    pasos=['Cierra otras apps que puedan estar usándolo (Grabadora, WhatsApp, llamadas).','Desliza dos veces desde arriba de la pantalla y revisa que <b>Acceso al micrófono</b> esté activado.','En <b>Ajustes de Android → Aplicaciones → Chrome → Permisos → Micrófono</b>, elige <b>Permitir solo mientras se usa la app</b>.'];
+    pasos=['Cierra otras apps que puedan estar usándolo (Grabadora, WhatsApp, llamadas).','Desliza dos veces desde arriba de la pantalla y revisa que <b>Acceso al micrófono</b> esté activado.',NATIVE?'Toca <b>Abrir ajustes de Froid</b> → <b>Permisos</b> → <b>Micrófono</b> y elige <b>Permitir solo mientras se usa la app</b>.':'En <b>Ajustes de Android → Aplicaciones → Chrome → Permisos → Micrófono</b>, elige <b>Permitir solo mientras se usa la app</b>.'];
   }else{
     titulo='Froid necesita permiso para el micrófono';
     intro='Froid funciona dentro de Chrome, así que el permiso no aparece en los ajustes de la app: se da en Chrome. '+(st==='denied'?'Ahora mismo está <b>bloqueado</b>, por eso no te lo vuelve a preguntar.':'');
@@ -994,7 +1023,7 @@ async function micHelp(pid,e){
   const sh=sheet(`<div class="row between"><h2>${titulo}</h2><button class="icon-btn" data-act="closeSheet">${ICON.x}</button></div>
     <p class="muted" style="margin:10px 0 6px">${intro}</p>
     <ol style="margin:8px 0 18px;padding-left:20px;line-height:1.5">${pasos.map(x=>`<li style="margin-bottom:8px">${x}</li>`).join('')}</ol>
-    <div class="stack"><button class="btn primary" data-act="matRec" data-id="${esc(pid)}">Intentar de nuevo</button>
+    <div class="stack">${NATIVE?`<button class="btn primary" data-act="appSettings">Abrir ajustes de Froid</button><button class="btn ghost" data-act="matRec" data-id="${esc(pid)}">Intentar de nuevo</button>`:`<button class="btn primary" data-act="matRec" data-id="${esc(pid)}">Intentar de nuevo</button>`}
     <button class="btn ghost" data-act="closeSheet">Mientras tanto, usaré la Grabadora</button></div>
     ${name?`<div class="muted" style="font-size:11px;margin-top:12px;text-align:center">Detalle: ${esc(name)}${st?' · '+esc(st):''}</div>`:''}`);
   return sh;
@@ -1247,7 +1276,8 @@ async function boot(){
   if(!window.crypto||!crypto.subtle||!window.indexedDB){$('#app').innerHTML='<div class="wrap" style="padding-top:40px"><div class="alert bad">Este navegador no permite guardar datos cifrados. Abre la app en Chrome.</div></div>';return}
   try{lockMode=await Vault.isSetUp()?'unlock':'setup'}catch(_){lockMode='setup'}
   render();
-  if('serviceWorker'in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&!Vault.unlocked()&&navigator.serviceWorker.controller){rl=true;location.reload()}})}
+  if(NATIVE){try{Nat.target.addListener('shareReceived',ev=>{nativeShareIn(ev).catch(()=>{})})}catch(_){}}
+  else if('serviceWorker'in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&!Vault.unlocked()&&navigator.serviceWorker.controller){rl=true;location.reload()}})}
 }
 if(location.hash&&location.hash!=='#inicio')location.hash='inicio';
 setInterval(()=>{if(!Vault.unlocked())return;memo.clear();if(route()==='calendario'||route()==='menu')render()},5*60*1000);
