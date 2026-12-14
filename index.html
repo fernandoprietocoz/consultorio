@@ -248,6 +248,7 @@ textarea.in{height:auto;min-height:96px;padding:12px 14px;resize:vertical}
 <body>
 <div id="app"><div class="loading">Cargando…</div></div>
 
+<script src="capacitor.js" onerror="this.remove()"></script>
 <script src="vault.js"></script>
 <script>
 "use strict";
@@ -422,8 +423,10 @@ function dropFile(id){if(!id)return;if(blobURLs.has(id)){URL.revokeObjectURL(blo
 const safeName=s=>String(s||'archivo').replace(/[\\/:*?"<>|]/g,'').trim()||'archivo';
 /* Guarda o comparte un archivo fuera de la app (sale sin cifrar: se avisa antes donde corresponde). */
 /* ============ App de Android (Capacitor) ============ */
-const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
-const Nat=NATIVE?{fs:Capacitor.registerPlugin('Filesystem'),share:Capacitor.registerPlugin('Share'),settings:Capacitor.registerPlugin('NativeSettings'),target:Capacitor.registerPlugin('CapacitorShareTarget')}:null;
+// capacitor.js (solo dentro de la app de Android) agrega Capacitor.registerPlugin; sin él, se sigue como web.
+let NATIVE=false,Nat=null;
+try{if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.registerPlugin){
+  const R=n=>Capacitor.registerPlugin(n);Nat={fs:R('Filesystem'),share:R('Share'),settings:R('NativeSettings'),target:R('CapacitorShareTarget')};NATIVE=true}}catch(_){NATIVE=false;Nat=null}
 const blob64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
 async function nativeShareFile(blob,name,text){
   // Por partes, para que los respaldos grandes (con audios) no saturen la memoria.
@@ -1362,7 +1365,7 @@ async function boot(){
   if(!window.crypto||!crypto.subtle||!window.indexedDB){$('#app').innerHTML='<div class="wrap" style="padding-top:40px"><div class="alert bad">Este navegador no permite guardar datos cifrados. Abre la app en Chrome.</div></div>';return}
   try{lockMode=await Vault.isSetUp()?'unlock':'setup'}catch(_){lockMode='setup'}
   render();
-  if(NATIVE){try{Nat.target.addListener('shareReceived',ev=>{nativeShareIn(ev).catch(()=>{})})}catch(_){}
+  if(NATIVE){try{Promise.resolve(Nat.target.addListener('shareReceived',ev=>{nativeShareIn(ev).catch(()=>{})})).catch(()=>{})}catch(_){}
     try{Nat.fs.rmdir({path:'compartir',directory:'CACHE',recursive:true}).catch(()=>{})}catch(_){} /* copias sin cifrar de lo que se compartió antes */
   }
   else if('serviceWorker'in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&!Vault.unlocked()&&navigator.serviceWorker.controller){rl=true;location.reload()}})}
