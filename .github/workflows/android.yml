@@ -1,0 +1,41 @@
+name: App Android (APK sin firmar)
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['index.html', 'vault.js', 'img/**', 'android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', 'scripts/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - run: npm ci
+      - run: npm run www && npx cap sync android
+      - name: Compilar APK
+        working-directory: android
+        env:
+          FROID_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew --no-daemon assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: froid-sin-firmar-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 14
+      # Borrador privado (solo visible para el dueño del repo): de aquí se toma el APK para firmarlo.
+      - name: Guardar APK en un borrador de release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "apk-${{ github.run_number }}" android/app/build/outputs/apk/release/*.apk --draft --target "${{ github.sha }}" --title "APK sin firmar ${{ github.run_number }}" --notes "Sin firmar. No instalar directamente."

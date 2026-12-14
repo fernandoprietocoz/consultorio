@@ -72,6 +72,7 @@ const Vault=(()=>{
   /* buzón de archivos compartidos desde otras apps (Grabadora, Docs) */
   async function inbox(){const ks=await keys('inbox');const out=[];for(const k of ks)out.push(Object.assign({key:k},await get('inbox',k)));return out}
   const inboxDel=k=>del('inbox',k);
+  const inboxAdd=it=>put('inbox',Date.now()+'-'+Math.random().toString(36).slice(2),it);
   async function persist(){try{if(navigator.storage&&navigator.storage.persist)return await navigator.storage.persist()}catch(_){}return false}
-  return{verify,isSetUp,create,unlock,changePw,lock,unlocked,loadState,saveState,putFile,putFileAs,getFile,delFile,fileIds,exportBackup,readBackup,wipeAll,inbox,inboxDel,newId,persist};
+  return{verify,isSetUp,create,unlock,changePw,lock,unlocked,loadState,saveState,putFile,putFileAs,getFile,delFile,fileIds,exportBackup,readBackup,wipeAll,inbox,inboxDel,inboxAdd,newId,persist};
 })();

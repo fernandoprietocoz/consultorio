@@ -8,8 +8,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#F3C9C1">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png?v=4">
+<link rel="apple-touch-icon" href="icon-192.png?v=4">
 <link rel="preload" href="img/froid-atento.svg" as="image">
 <style>
 @font-face{font-family:"Fraunces";font-style:normal;font-weight:600 700;font-display:swap;src:url(fraunces.woff2) format("woff2")}
@@ -17,7 +17,7 @@
 :root{
   /* Identidad Froid */
   --ind:#2B2F8C;--blue:#1F63E0;--grn:#138A6B;--grn2:#0D7461;--pink:#F3C9C1;--cream:#F7EFE6;--paper:#FBF7F2;
-  --g1:#1F63E0;--g2:#2B2F8C;--peach:#F2AE8A;--grad:linear-gradient(135deg,#F3C9C1 0%,#F2AE8A 100%);--gradV:linear-gradient(170deg,#F3C9C1 0%,#F3C2B4 45%,#F2AE8A 100%);
+  --g1:#1F63E0;--g2:#2B2F8C;--peach:#F2AE8A;--grad:linear-gradient(to top,#F2AE8A 0%,#F3C9C1 100%);--gradV:linear-gradient(170deg,#F3C9C1 0%,#F3C2B4 45%,#F2AE8A 100%);
   --bg:#F7EFE6;--card:#FFFCF8;--ink:#2B2F8C;--ink2:#45486E;--mut:#6B6E8F;--line:#E9DED3;
   --pres:#1F63E0;--presSoft:#E4ECFB;--vir:#138A6B;--virSoft:#DDF1EA;
   --ok:#0D7461;--okSoft:#DDF1EA;--bad:#B4232C;--badSoft:#FBE3E1;--warnSoft:#FBE8E2;
@@ -248,6 +248,7 @@ textarea.in{height:auto;min-height:96px;padding:12px 14px;resize:vertical}
 <body>
 <div id="app"><div class="loading">Cargando…</div></div>
 
+<script src="capacitor.js" onerror="this.remove()"></script>
 <script src="vault.js"></script>
 <script>
 "use strict";
@@ -421,17 +422,48 @@ function hydrate(root){if(!root)return;root.querySelectorAll('[data-blob]').forE
 function dropFile(id){if(!id)return;if(blobURLs.has(id)){URL.revokeObjectURL(blobURLs.get(id));blobURLs.delete(id)}Vault.delFile(id).catch(()=>{})}
 const safeName=s=>String(s||'archivo').replace(/[\\/:*?"<>|]/g,'').trim()||'archivo';
 /* Guarda o comparte un archivo fuera de la app (sale sin cifrar: se avisa antes donde corresponde). */
-async function saveFile(blob,name,opts={}){
-  name=safeName(name);const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
-  if(opts.share&&navigator.canShare&&navigator.canShare({files:[f]})){
-    try{await navigator.share(Object.assign({files:[f]},opts.text?{text:opts.text}:{}));return true}catch(e){if(e&&e.name==='AbortError')return false}
+/* ============ App de Android (Capacitor) ============ */
+// capacitor.js (solo dentro de la app de Android) agrega Capacitor.registerPlugin; sin él, se sigue como web.
+let NATIVE=false,Nat=null;
+try{if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.registerPlugin){
+  const R=n=>Capacitor.registerPlugin(n);Nat={fs:R('Filesystem'),share:R('Share'),settings:R('NativeSettings'),target:R('CapacitorShareTarget')};NATIVE=true}}catch(_){NATIVE=false;Nat=null}
+const blob64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+async function nativeShareFile(blob,name,text){
+  // Por partes, para que los respaldos grandes (con audios) no saturen la memoria.
+  const CH=3*1024*1024,path='compartir/'+name;
+  const w=await Nat.fs.writeFile({path,data:await blob64(blob.slice(0,CH)),directory:'CACHE',recursive:true});
+  for(let i=CH;i<blob.size;i+=CH)await Nat.fs.appendFile({path,data:await blob64(blob.slice(i,i+CH)),directory:'CACHE'});
+  try{await Nat.share.share(Object.assign({files:[w.uri],dialogTitle:name},text?{text}:{}));return true}
+  catch(e){if(/cancel/i.test(String(e&&e.message)))return false;throw e}
+}
+async function openAppSettings(){try{await Nat.settings.openAndroid({option:'application_details'})}catch(_){toast('Abre Ajustes → Aplicaciones → Froid → Permisos.')}}
+async function nativeShareIn(ev){
+  const items=[];const now=new Date().toISOString();
+  for(const f of (ev&&ev.files)||[]){
+    try{const path=String(f.uri||'');const url=Capacitor.convertFileSrc(path.startsWith('/')?'file://'+path:path);
+      const data=await (await fetch(url)).arrayBuffer();items.push({name:f.name||'archivo',type:f.mimeType||'',data,recibido:now});
+      if(path.startsWith('/'))Nat.fs.deleteFile({path:'file://'+path}).catch(()=>{});
+    }catch(_){}
   }
+  const txt=[ev&&ev.title,...((ev&&ev.texts)||[])].filter(Boolean).join('\n');
+  if(!items.length&&txt)items.push({name:'texto compartido.txt',type:'text/plain',data:new TextEncoder().encode(txt).buffer,recibido:now});
+  for(const it of items)await Vault.inboxAdd(it);
+  if(items.length&&Vault.unlocked())checkInbox();
+}
+async function saveFile(blob,name,opts={}){
+  name=safeName(name);
+  if(NATIVE){try{return await nativeShareFile(blob,name,opts.text)}catch(_){toast('No se pudo compartir el archivo.');return false}}
+  const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
+  if(opts.share&&navigator.canShare&&navigator.canShare({files:[f]})){
+    try{await navigator.share(Object.assign({files:[f]},opts.text?{text:opts.text}:{}));return true}catch(e){if(e&&e.name==='AbortError')return false;if(opts.noFallback)return e||new Error('share')}
+  }else if(opts.share&&opts.noFallback)return new Error('noshare');
   const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
   toast('Guardado en Descargas: '+name);return true;
 }
 
 /* ============ Interfaz: utilidades ============ */
 const A={};
+A.appSettings=()=>openAppSettings();
 document.addEventListener('click',e=>{if(e.target.matches&&e.target.matches('input[type=file]'))return;const t=e.target.closest('[data-act]');if(!t)return;const f=A[t.dataset.act];if(f)f(t,e)});
 function toast(m){document.querySelectorAll('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
 function sheet(html){closeSheet();const w=document.createElement('div');w.className='sheet-wrap';w.innerHTML=`<div class="sheet-bg" data-act="closeSheet"></div><div class="sheet"><div class="grab"></div>${html}</div>`;document.body.appendChild(w);bindFiles(w);hydrate(w);setTimeout(()=>w.classList.add('on'),30);return w.querySelector('.sheet')}
@@ -503,7 +535,7 @@ function vCal(){
   let label;
   if(isW){const m=mondayOf(c.date),e=addD(m,6);const a=parseD(m),b=parseD(e);label=a.getMonth()===b.getMonth()?`${a.getDate()}–${b.getDate()} ${MESES[b.getMonth()].slice(0,3)}`:`${a.getDate()} ${MESES[a.getMonth()].slice(0,3)} – ${b.getDate()} ${MESES[b.getMonth()].slice(0,3)}`}
   else{const d=parseD(c.date);label=`${D3[dow(c.date)]} ${d.getDate()} ${MESES[d.getMonth()].slice(0,3)}`}
-  return topbar('Calendario','menu',`<button class="btn ghost sm" data-act="calToday">Hoy</button>`)+
+  return topbar('Calendario','menu',`<button class="btn ghost sm" data-act="gcOpen" aria-label="Enviar a Google Calendar">${MI.gcal}</button><button class="btn ghost sm" data-act="calToday">Hoy</button>`)+
   `<div class="calbar"><div class="seg" style="width:150px;flex:none"><button class="${isW?'on':''}" data-act="calMode" data-m="semana">Semana</button><button class="${!isW?'on':''}" data-act="calMode" data-m="dia">Día</button></div><button class="icon-btn" style="width:36px;height:36px" data-act="calNav" data-n="-1">${ICON.back}</button><div class="lbl" style="text-align:center;font-size:15px">${esc(label)}</div><button class="icon-btn" style="width:36px;height:36px" data-act="calNav" data-n="1">${ICON.next}</button></div>
   ${isW?vWeek():vDay()}
   <button class="fab" data-act="addSes" aria-label="Agregar sesión">${ICON.plus}</button>`;
@@ -558,6 +590,7 @@ function openSession(key,panel){
       ${COBRA.has(o.estado)&&p.pago==='sesion'&&costo(o)>0?(pg?`<div class="alert ok">Sesión pagada · ${money(pg.monto)} (${fmtShort(pg.fecha)})</div>`:`<button class="btn soft" data-act="sesPay" data-k="${esc(key)}">Registrar pago de esta sesión · ${money(costo(o))}</button>`):''}
       <div class="row" style="gap:16px;justify-content:center;margin-top:6px;flex-wrap:wrap">
         <button class="link" data-act="openPac" data-id="${esc(p.id)}">Ver ficha</button>
+        ${!gcPlugin()&&o.estado==='programada'&&o.start>new Date()?`<button class="link" data-act="gcOne" data-k="${esc(key)}">Añadir a Google Calendar</button>`:''}
         ${o.extra?`<button class="link" style="color:var(--bad)" data-act="sesDelExtra" data-k="${esc(key)}">Eliminar sesión</button>`:(ov?`<button class="link" style="color:var(--ink2)" data-act="sesReset" data-k="${esc(key)}">Deshacer cambios</button>`:'')}
       </div></div>`;
   }else if(panel==='cancel'){
@@ -582,6 +615,68 @@ function openSession(key,panel){
   <div class="row" style="gap:6px;margin:12px 0 16px;flex-wrap:wrap">${modChip(o.modalidad)}${estChip(o)}${o.movida?`<span class="chip gray">Movida desde ${esc(fmtShort(o.fechaOrig))} ${fmtH(o.horaOrig)}</span>`:''}${o.extra?'<span class="chip gray">Sesión extra</span>':''}${esPrimeraGratis(o)?'<span class="chip ok">Primera sesión · sin costo</span>':''}</div>${body}`);
 }
 A.openSesK=t=>openSession(t.dataset.k);
+/* ============ Google Calendar (envío manual) ============ */
+// En la app Android escribe en el calendario del teléfono (que se sincroniza con Google) y corrige solo lo que cambió.
+// En la versión web solo puede abrir un evento listo para guardar, sesión por sesión.
+const GC_FMT={inicial:'Inicial',nombre:'Nombre de pila',sesion:'Solo «Sesión»'};
+let gcP;const gcPlugin=()=>{if(gcP!==undefined)return gcP;const C=window.Capacitor;gcP=null;if(C&&C.isNativePlatform&&C.isNativePlatform())gcP=C.registerPlugin?C.registerPlugin('CapacitorCalendar'):(C.Plugins&&C.Plugins.CapacitorCalendar)||null;return gcP};
+const gcState=()=>Object.assign({fmt:'inicial',semanas:8,map:{}},S.cfg.gcal||{});
+function gcTitle(o,fmt){const n=first(o.p.nombre);const who=fmt==='nombre'?n:fmt==='sesion'?'':(n?n[0].toUpperCase()+'.':'');return `Sesión${who?' · '+who:''}${o.modalidad==='virtual'?' (virtual)':''}`}
+function gcWanted(semanas){const now=new Date();return occurrences(today(),addD(today(),7*semanas)).filter(o=>o.estado==='programada'&&o.start>now)}
+const gcUtc=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+function gcLink(o){const s=o.start,e=new Date(s.getTime()+50*60000);
+  return 'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:gcTitle(o,gcState().fmt),dates:gcUtc(s)+'/'+gcUtc(e),details:'Desde Froid'}).toString()}
+A.gcOne=t=>{const o=findOcc(t.dataset.k);if(!o)return;window.open(gcLink(o),'_blank','noopener')};
+async function gcSaveCfg(g){const c=clone(S.cfg)||{};c.gcal=g;await setDoc('config/app',c)}
+async function openGcal(){
+  const g=gcState();const P=gcPlugin();
+  const fmtSeg=`<div><label class="f">Cómo aparece el paciente en Google</label><div class="seg">${Object.entries(GC_FMT).map(([k,v])=>`<button class="${g.fmt===k?'on':''}" data-act="gcFmt" data-v="${k}">${v}</button>`).join('')}</div><div class="muted small" style="margin-top:6px">Ejemplo: «${esc(gcTitle({p:{nombre:'María'},modalidad:'presencial'},g.fmt))}». Google sí verá este texto, por eso la inicial es lo más privado.</div></div>`;
+  const head=`<div class="row between" style="align-items:flex-start"><h2>Google Calendar</h2><button class="icon-btn" data-act="closeSheet" aria-label="Cerrar">${ICON.x}</button></div>`;
+  if(!P){
+    sheet(`${head}<div class="stack" style="margin-top:12px">${say('atento','En esta versión solo puedo pasarte <b>una sesión a la vez</b>: abre una sesión del calendario y toca <b>Añadir a Google Calendar</b>. En la app de Android, un solo botón manda todo y corrige lo que cambió.')}${fmtSeg}<button class="btn ghost" data-act="closeSheet">Entendido</button></div>`);return}
+  let cals=[];
+  try{const r=await P.requestFullCalendarAccess();if(r&&r.result&&r.result!=='granted'){sheet(`${head}<div class="stack" style="margin-top:12px">${say('sorprendido','Hmm… necesito permiso para usar tu calendario. Actívalo en <b>Ajustes → Aplicaciones → Froid → Permisos → Calendario</b>.')}<button class="btn primary" data-act="gcOpen">Intentar de nuevo</button></div>`);return}
+    cals=((await P.listCalendars()).calendars||[]).filter(c=>c.allowsContentModifications!==false&&c.isImmutable!==true);
+  }catch(e){toast('No pude abrir el calendario del teléfono.');return}
+  const gmail=c=>/@(gmail|googlemail)\.com$/i.test(c.accountName||'')||/google/i.test((c.source&&c.source.type)||'');
+  cals.sort((a,b)=>gmail(b)-gmail(a));
+  const sel=g.calId&&cals.find(c=>c.id===g.calId)?g.calId:(cals[0]&&cals[0].id);
+  const n=gcWanted(g.semanas).length;
+  sheet(`${head}<div class="stack" style="margin-top:12px">
+    <div class="small">Manda a tu Google Calendar las sesiones programadas de las próximas <b>${g.semanas} semanas</b>. Si moviste o cancelaste alguna, la corrijo allá también. Tus otros eventos de Google no se tocan.</div>
+    <div><label class="f">Calendario</label><select class="in" id="gcCal">${cals.map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(c.title||c.internalTitle||'Calendario')}${c.accountName&&c.accountName!==c.title?' · '+esc(c.accountName):''}</option>`).join('')}</select></div>
+    <div><label class="f">Semanas hacia adelante</label><div class="seg">${[4,8,12].map(w=>`<button class="${+g.semanas===w?'on':''}" data-act="gcWeeks" data-v="${w}">${w}</button>`).join('')}</div></div>
+    ${fmtSeg}
+    ${g.last?`<div class="muted small">Último envío: ${esc(new Date(g.last).toLocaleString('es-PE',{dateStyle:'medium',timeStyle:'short'}))}</div>`:''}
+    <button class="btn primary" data-act="gcSync" ${cals.length?'':'disabled'}>Enviar a Google Calendar (${n} ${n===1?'sesión':'sesiones'})</button>
+    ${cals.length?'':'<div class="alert warn small">No encontré calendarios en el teléfono. Revisa que tu cuenta de Google esté agregada en Ajustes → Cuentas.</div>'}
+  </div>`);
+}
+A.gcOpen=()=>openGcal();
+A.gcFmt=async t=>{const g=gcState();g.fmt=t.dataset.v;const cal=$('#gcCal');if(cal)g.calId=cal.value;try{await gcSaveCfg(g);openGcal()}catch(_){}};
+A.gcWeeks=async t=>{const g=gcState();g.semanas=+t.dataset.v;const cal=$('#gcCal');if(cal)g.calId=cal.value;try{await gcSaveCfg(g);openGcal()}catch(_){}};
+A.gcSync=async t=>{
+  const P=gcPlugin();if(!P)return;const g=gcState();const calId=$('#gcCal').value;
+  if(g.calId&&g.calId!==calId){ // cambió de calendario: borra lo enviado al anterior
+    const ids=Object.values(g.map).map(x=>x.id);if(ids.length)try{await P.deleteEventsById({ids})}catch(_){}
+    g.map={};
+  }
+  g.calId=calId;t.disabled=true;t.textContent='Enviando…';
+  const now=Date.now(),want=gcWanted(g.semanas),keep={};let nuevas=0,cambios=0,borradas=0,fallos=0;
+  for(const o of want){
+    const s=o.start.getTime(),e=s+50*60000,title=gcTitle(o,g.fmt),sig=`${s}|${title}`,prev=g.map[o.key];
+    if(prev&&prev.sig===sig){keep[o.key]=prev;continue}
+    if(prev){try{await P.modifyEvent({id:prev.id,calendarId:calId,title,startDate:s,endDate:e});keep[o.key]={id:prev.id,sig,s};cambios++;continue}catch(_){}}
+    try{const r=await P.createEvent({calendarId:calId,title,startDate:s,endDate:e,description:'Desde Froid'});keep[o.key]={id:r.id,sig,s};prev?cambios++:nuevas++}catch(_){fallos++}
+  }
+  const gone=Object.entries(g.map).filter(([k,x])=>!keep[k]&&x.s>now).map(([,x])=>x.id); // ya no van (canceladas, movidas fuera del rango, altas)
+  if(gone.length){try{const r=await P.deleteEventsById({ids:gone});borradas=((r&&r.result&&r.result.deleted)||gone).length}catch(_){fallos++}}
+  g.map=keep;g.last=new Date().toISOString();
+  try{await gcSaveCfg(g)}catch(_){}
+  closeSheet();
+  const parts=[nuevas&&`${nuevas} ${nuevas===1?'nueva':'nuevas'}`,cambios&&`${cambios} ${cambios===1?'cambiada':'cambiadas'}`,borradas&&`${borradas} ${borradas===1?'borrada':'borradas'}`].filter(Boolean);
+  toast(fallos?`Hmm… ${fallos} no se pudieron enviar. Intenta de nuevo.`:parts.length?`¡Listo! Google Calendar: ${parts.join(', ')}.`:'¡Listo! Google Calendar ya estaba al día.');
+};
 A.sesPanel=t=>openSession(t.dataset.k,t.dataset.p);
 A.sesSet=async t=>{const o=findOcc(t.dataset.k);const e=t.dataset.e;try{await saveOv(o,{estado:e});closeSheet();toast({asistio:'Marcada: asistió',no_asistio:'Marcada: no asistió (se cobra)',cancelo:'Cancelada sin cobro',cancelo_tarde:'Cancelada · se cobra'}[e])}catch(_){}};
 A.sesMod=async t=>{const o=findOcc(t.dataset.k);const nv=o.modalidad==='virtual'?'presencial':'virtual';try{await saveOv(o,{modalidad:nv===(o.p.modalidad||'presencial')?null:nv});closeSheet();toast('Esta sesión ahora es '+nv)}catch(_){}};
@@ -914,6 +1009,7 @@ const MI={
  texto:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
  nota:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
  rec:'<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="7" fill="#E5484D"/></svg>',
+ gcal:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M10 15.5h5M13 13l2.5 2.5L13 18"/></svg>',
  lock:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
 };
 function pacTabs(id,on){return `<div class="seg" style="margin-top:14px"><button class="${on==='gen'?'on':''}" data-act="pacTab" data-id="${esc(id)}" data-t="gen">Datos generales</button><button class="${on==='clin'?'on':''}" data-act="pacTab" data-id="${esc(id)}" data-t="clin">Datos clínicos</button></div>`}
@@ -959,7 +1055,7 @@ async function onMatFiles(i){
 A.matRec=async t=>{
   const pid=t.dataset.id;const fecha=($('#matF')&&$('#matF').value)||today();
   if(!navigator.mediaDevices||!window.MediaRecorder){toast('Este teléfono no permite grabar desde la app. Usa la Grabadora.');return}
-  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(_){toast('No se pudo usar el micrófono. Revisa el permiso de la app.');return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){micHelp(pid,e);return}
   const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg;codecs=opus'].find(m=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))||'';
   const rec=new MediaRecorder(stream,mime?{mimeType:mime}:{});const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   const t0=Date.now();ui.recording=true;
@@ -975,6 +1071,33 @@ A.matRec=async t=>{
   $('#recStop',sh).onclick=()=>stop(true);$('#recCancel',sh).onclick=()=>stop(false);
   rec.start(1000);
 };
+/* --- ayuda cuando el micrófono no está disponible --- */
+async function micHelp(pid,e){
+  const name=(e&&e.name)||'';let st='';
+  try{if(navigator.permissions){st=(await navigator.permissions.query({name:'microphone'})).state}}catch(_){}
+  let titulo,intro,pasos;
+  if(NATIVE&&(name==='NotAllowedError'||name==='SecurityError'||!name)){
+    titulo='Froid necesita permiso para el micrófono';intro='Lo negaste antes, así que Android ya no lo vuelve a preguntar. Se activa en un minuto:';
+    pasos=['Toca <b>Abrir ajustes de Froid</b>.','Entra en <b>Permisos</b> → <b>Micrófono</b>.','Elige <b>Permitir solo mientras se usa la app</b>.','Vuelve a Froid y toca <b>Intentar de nuevo</b>.'];
+  }else if(name==='NotFoundError'||name==='OverconstrainedError'){
+    titulo='No encuentro un micrófono';intro='El teléfono no le muestra ningún micrófono a Froid.';
+    pasos=['Si tienes audífonos o un parlante Bluetooth conectado, desconéctalo y vuelve a intentar.','Si sigue igual, reinicia el teléfono.'];
+  }else if(name==='NotReadableError'||name==='AbortError'){
+    titulo='El micrófono está ocupado o apagado';intro='Android no deja que Froid use el micrófono en este momento.';
+    pasos=['Cierra otras apps que puedan estar usándolo (Grabadora, WhatsApp, llamadas).','Desliza dos veces desde arriba de la pantalla y revisa que <b>Acceso al micrófono</b> esté activado.',NATIVE?'Toca <b>Abrir ajustes de Froid</b> → <b>Permisos</b> → <b>Micrófono</b> y elige <b>Permitir solo mientras se usa la app</b>.':'En <b>Ajustes de Android → Aplicaciones → Chrome → Permisos → Micrófono</b>, elige <b>Permitir solo mientras se usa la app</b>.'];
+  }else{
+    titulo='Froid necesita permiso para el micrófono';
+    intro='Froid funciona dentro de Chrome, así que el permiso no aparece en los ajustes de la app: se da en Chrome. '+(st==='denied'?'Ahora mismo está <b>bloqueado</b>, por eso no te lo vuelve a preguntar.':'');
+    pasos=['Abre <b>Chrome</b> (el navegador, no Froid).','Toca <b>⋮</b> arriba a la derecha → <b>Configuración</b> → <b>Configuración de sitios</b> → <b>Micrófono</b>.','Revisa que el interruptor general esté <b>activado</b>.','Si en <b>Bloqueados</b> aparece <b>fernandoprietocoz.github.io</b>, tócalo y elige <b>Permitir</b>.','Si Chrome tampoco tiene permiso: <b>Ajustes de Android → Aplicaciones → Chrome → Permisos → Micrófono → Permitir solo mientras se usa la app</b>.','Vuelve a Froid y toca <b>Intentar de nuevo</b>.'];
+  }
+  const sh=sheet(`<div class="row between"><h2>${titulo}</h2><button class="icon-btn" data-act="closeSheet">${ICON.x}</button></div>
+    <p class="muted" style="margin:10px 0 6px">${intro}</p>
+    <ol style="margin:8px 0 18px;padding-left:20px;line-height:1.5">${pasos.map(x=>`<li style="margin-bottom:8px">${x}</li>`).join('')}</ol>
+    <div class="stack">${NATIVE?`<button class="btn primary" data-act="appSettings">Abrir ajustes de Froid</button><button class="btn ghost" data-act="matRec" data-id="${esc(pid)}">Intentar de nuevo</button>`:`<button class="btn primary" data-act="matRec" data-id="${esc(pid)}">Intentar de nuevo</button>`}
+    <button class="btn ghost" data-act="closeSheet">Mientras tanto, usaré la Grabadora</button></div>
+    ${name?`<div class="muted" style="font-size:11px;margin-top:12px;text-align:center">Detalle: ${esc(name)}${st?' · '+esc(st):''}</div>`:''}`);
+  return sh;
+}
 /* --- nota escrita en la app --- */
 A.matNote=t=>openNote(t.dataset.id,null);
 function openNote(pid,mid){
@@ -1092,7 +1215,7 @@ function vConfig(){
     ${last?`<div class="muted small">Último respaldo: ${esc(new Date(last).toLocaleString('es-PE',{dateStyle:'medium',timeStyle:'short'}))}</div>`:'<div class="muted small">Aún no hay respaldos.</div>'}
     ${!last||(Date.now()-new Date(last))>7*864e5?'<div class="alert warn small">Haz un respaldo: si pierdes o cambias el teléfono, es la única copia.</div>':''}
     <button class="btn primary" data-act="bkMake" data-m="share">Respaldar y enviar a Proton Drive</button>
-    <button class="btn ghost" data-act="bkMake" data-m="dl">Guardar el respaldo en Descargas</button>
+    <button class="btn ghost" data-act="bkMake" data-m="dl">${NATIVE?'Guardar el respaldo en otro lugar':'Guardar el respaldo en Descargas'}</button>
     <div class="btn ghost filebtn"><span>Restaurar desde un respaldo</span><input type="file" data-restore="1"></div>
   </div>
   <div class="sec-title">Seguridad</div>
@@ -1134,11 +1257,30 @@ A.bkMake=async t=>{
     const name=`respaldo-consultorio-${today()}.txt`;
     sheet(`<h2>Respaldo listo</h2><p class="muted">${fmtSize(blob.size)} · cifrado con tu contraseña.</p>
       <div class="stack">${mode==='share'?`<div class="alert info small">En la siguiente pantalla elige <b>Proton Drive</b> (o “Subir a Drive” de Proton) y guárdalo en una carpeta, por ejemplo “Respaldos consultorio”.</div><button class="btn primary" id="bkGo">Enviar a Proton Drive</button>`:''}
-      <button class="btn ${mode==='share'?'ghost':'primary'}" id="bkDl">Guardar en Descargas</button><button class="btn ghost" data-act="closeSheet">Listo</button></div>`);
-    const go=$('#bkGo');if(go)go.onclick=()=>saveFile(blob,name,{share:true});
+      <button class="btn ${mode==='share'?'ghost':'primary'}" id="bkDl">${NATIVE?'Guardar o enviar a otra app':'Guardar en Descargas'}</button><button class="btn ghost" data-act="closeSheet">Listo</button></div>`);
+    const go=$('#bkGo');if(go)go.onclick=()=>shareBackup(blob,name);
     $('#bkDl').onclick=()=>saveFile(blob,name);
   }catch(e){closeSheet();toast(e&&e.name==='QuotaExceededError'?'No hay espacio en el teléfono para crear el respaldo.':'No se pudo crear el respaldo.')}
 };
+/* Chrome en Android no deja compartir archivos de más de 50 MB (y a veces falla con archivos grandes):
+   en ese caso se guarda en Descargas y se explica cómo subirlo desde la app de Proton Drive. */
+const SHARE_MAX=48*1024*1024;
+async function shareBackup(blob,name){
+  if(NATIVE)return saveFile(blob,name,{share:true}); // la app de Android no tiene el límite de 50 MB
+  let err=null;
+  if(blob.size>SHARE_MAX)err=new Error('big');
+  else{const r=await saveFile(blob,name,{share:true,noFallback:true});if(r===true||r===false)return;err=r}
+  saveFile(blob,name);
+  const why=err.message==='big'?`Tu respaldo pesa ${fmtSize(blob.size)} y Android no deja enviar archivos de más de 50 MB desde el navegador.`:err.message==='noshare'?'Este navegador no deja enviar archivos a otras apps.':`Android no dejó enviarlo directo${err.name&&err.name!=='Error'?` (${esc(err.name)})`:''}.`;
+  sheet(`<h2>Súbelo desde Proton Drive</h2><p class="muted">${why} Ya lo guardé en <b>Descargas</b> como <b>${esc(safeName(name))}</b>.</p>
+    <div class="card small"><ol style="margin:0;padding-left:20px;line-height:1.6">
+      <li>Abre la app <b>Proton Drive</b>.</li>
+      <li>Entra a la carpeta donde guardas tus respaldos (por ejemplo “Respaldos consultorio”).</li>
+      <li>Toca el botón <b>+</b> y elige <b>Subir archivo</b>.</li>
+      <li>Busca en <b>Descargas</b> el archivo <b>${esc(safeName(name))}</b> y tócalo.</li>
+      <li>Cuando termine de subir, puedes borrarlo de Descargas: en Proton queda a salvo y cifrado.</li></ol></div>
+    <div class="stack" style="margin-top:14px"><button class="btn primary" data-act="closeSheet">Entendido</button></div>`);
+}
 async function restoreFrom(file,{setup}={}){
   const pw=await askPw('Restaurar respaldo','Escribe la contraseña con la que se hizo ese respaldo.','Abrir respaldo');if(!pw)return false;
   progress('Abriendo respaldo…','Descifrando');
@@ -1223,7 +1365,10 @@ async function boot(){
   if(!window.crypto||!crypto.subtle||!window.indexedDB){$('#app').innerHTML='<div class="wrap" style="padding-top:40px"><div class="alert bad">Este navegador no permite guardar datos cifrados. Abre la app en Chrome.</div></div>';return}
   try{lockMode=await Vault.isSetUp()?'unlock':'setup'}catch(_){lockMode='setup'}
   render();
-  if('serviceWorker'in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&!Vault.unlocked()&&navigator.serviceWorker.controller){rl=true;location.reload()}})}
+  if(NATIVE){try{Promise.resolve(Nat.target.addListener('shareReceived',ev=>{nativeShareIn(ev).catch(()=>{})})).catch(()=>{})}catch(_){}
+    try{Nat.fs.rmdir({path:'compartir',directory:'CACHE',recursive:true}).catch(()=>{})}catch(_){} /* copias sin cifrar de lo que se compartió antes */
+  }
+  else if('serviceWorker'in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&!Vault.unlocked()&&navigator.serviceWorker.controller){rl=true;location.reload()}})}
 }
 if(location.hash&&location.hash!=='#inicio')location.hash='inicio';
 setInterval(()=>{if(!Vault.unlocked())return;memo.clear();if(route()==='calendario'||route()==='menu')render()},5*60*1000);
