@@ -587,7 +587,7 @@ A.openSesK=t=>openSession(t.dataset.k);
 // En la app Android escribe en el calendario del teléfono (que se sincroniza con Google) y corrige solo lo que cambió.
 // En la versión web solo puede abrir un evento listo para guardar, sesión por sesión.
 const GC_FMT={inicial:'Inicial',nombre:'Nombre de pila',sesion:'Solo «Sesión»'};
-const gcPlugin=()=>{const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.CapacitorCalendar||null};
+let gcP;const gcPlugin=()=>{if(gcP!==undefined)return gcP;const C=window.Capacitor;gcP=null;if(C&&C.isNativePlatform&&C.isNativePlatform())gcP=C.registerPlugin?C.registerPlugin('CapacitorCalendar'):(C.Plugins&&C.Plugins.CapacitorCalendar)||null;return gcP};
 const gcState=()=>Object.assign({fmt:'inicial',semanas:8,map:{}},S.cfg.gcal||{});
 function gcTitle(o,fmt){const n=first(o.p.nombre);const who=fmt==='nombre'?n:fmt==='sesion'?'':(n?n[0].toUpperCase()+'.':'');return `Sesión${who?' · '+who:''}${o.modalidad==='virtual'?' (virtual)':''}`}
 function gcWanted(semanas){const now=new Date();return occurrences(today(),addD(today(),7*semanas)).filter(o=>o.estado==='programada'&&o.start>now)}
