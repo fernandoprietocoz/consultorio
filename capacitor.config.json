@@ -1,0 +1,7 @@
+{
+  "appId": "app.froid.consultorio",
+  "appName": "Froid",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": { "CapacitorShareTarget": { "cleanupSharedFiles": true } }
+}
