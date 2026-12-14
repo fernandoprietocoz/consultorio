@@ -426,7 +426,10 @@ const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNative
 const Nat=NATIVE?{fs:Capacitor.registerPlugin('Filesystem'),share:Capacitor.registerPlugin('Share'),settings:Capacitor.registerPlugin('NativeSettings'),target:Capacitor.registerPlugin('CapacitorShareTarget')}:null;
 const blob64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
 async function nativeShareFile(blob,name,text){
-  const w=await Nat.fs.writeFile({path:'compartir/'+name,data:await blob64(blob),directory:'CACHE',recursive:true});
+  // Por partes, para que los respaldos grandes (con audios) no saturen la memoria.
+  const CH=3*1024*1024,path='compartir/'+name;
+  const w=await Nat.fs.writeFile({path,data:await blob64(blob.slice(0,CH)),directory:'CACHE',recursive:true});
+  for(let i=CH;i<blob.size;i+=CH)await Nat.fs.appendFile({path,data:await blob64(blob.slice(i,i+CH)),directory:'CACHE'});
   try{await Nat.share.share(Object.assign({files:[w.uri],dialogTitle:name},text?{text}:{}));return true}
   catch(e){if(/cancel/i.test(String(e&&e.message)))return false;throw e}
 }
@@ -1209,7 +1212,7 @@ function vConfig(){
     ${last?`<div class="muted small">Último respaldo: ${esc(new Date(last).toLocaleString('es-PE',{dateStyle:'medium',timeStyle:'short'}))}</div>`:'<div class="muted small">Aún no hay respaldos.</div>'}
     ${!last||(Date.now()-new Date(last))>7*864e5?'<div class="alert warn small">Haz un respaldo: si pierdes o cambias el teléfono, es la única copia.</div>':''}
     <button class="btn primary" data-act="bkMake" data-m="share">Respaldar y enviar a Proton Drive</button>
-    <button class="btn ghost" data-act="bkMake" data-m="dl">Guardar el respaldo en Descargas</button>
+    <button class="btn ghost" data-act="bkMake" data-m="dl">${NATIVE?'Guardar el respaldo en otro lugar':'Guardar el respaldo en Descargas'}</button>
     <div class="btn ghost filebtn"><span>Restaurar desde un respaldo</span><input type="file" data-restore="1"></div>
   </div>
   <div class="sec-title">Seguridad</div>
@@ -1251,7 +1254,7 @@ A.bkMake=async t=>{
     const name=`respaldo-consultorio-${today()}.txt`;
     sheet(`<h2>Respaldo listo</h2><p class="muted">${fmtSize(blob.size)} · cifrado con tu contraseña.</p>
       <div class="stack">${mode==='share'?`<div class="alert info small">En la siguiente pantalla elige <b>Proton Drive</b> (o “Subir a Drive” de Proton) y guárdalo en una carpeta, por ejemplo “Respaldos consultorio”.</div><button class="btn primary" id="bkGo">Enviar a Proton Drive</button>`:''}
-      <button class="btn ${mode==='share'?'ghost':'primary'}" id="bkDl">Guardar en Descargas</button><button class="btn ghost" data-act="closeSheet">Listo</button></div>`);
+      <button class="btn ${mode==='share'?'ghost':'primary'}" id="bkDl">${NATIVE?'Guardar o enviar a otra app':'Guardar en Descargas'}</button><button class="btn ghost" data-act="closeSheet">Listo</button></div>`);
     const go=$('#bkGo');if(go)go.onclick=()=>shareBackup(blob,name);
     $('#bkDl').onclick=()=>saveFile(blob,name);
   }catch(e){closeSheet();toast(e&&e.name==='QuotaExceededError'?'No hay espacio en el teléfono para crear el respaldo.':'No se pudo crear el respaldo.')}
@@ -1260,6 +1263,7 @@ A.bkMake=async t=>{
    en ese caso se guarda en Descargas y se explica cómo subirlo desde la app de Proton Drive. */
 const SHARE_MAX=48*1024*1024;
 async function shareBackup(blob,name){
+  if(NATIVE)return saveFile(blob,name,{share:true}); // la app de Android no tiene el límite de 50 MB
   let err=null;
   if(blob.size>SHARE_MAX)err=new Error('big');
   else{const r=await saveFile(blob,name,{share:true,noFallback:true});if(r===true||r===false)return;err=r}
@@ -1358,7 +1362,9 @@ async function boot(){
   if(!window.crypto||!crypto.subtle||!window.indexedDB){$('#app').innerHTML='<div class="wrap" style="padding-top:40px"><div class="alert bad">Este navegador no permite guardar datos cifrados. Abre la app en Chrome.</div></div>';return}
   try{lockMode=await Vault.isSetUp()?'unlock':'setup'}catch(_){lockMode='setup'}
   render();
-  if(NATIVE){try{Nat.target.addListener('shareReceived',ev=>{nativeShareIn(ev).catch(()=>{})})}catch(_){}}
+  if(NATIVE){try{Nat.target.addListener('shareReceived',ev=>{nativeShareIn(ev).catch(()=>{})})}catch(_){}
+    try{Nat.fs.rmdir({path:'compartir',directory:'CACHE',recursive:true}).catch(()=>{})}catch(_){} /* copias sin cifrar de lo que se compartió antes */
+  }
   else if('serviceWorker'in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&!Vault.unlocked()&&navigator.serviceWorker.controller){rl=true;location.reload()}})}
 }
 if(location.hash&&location.hash!=='#inicio')location.hash='inicio';
