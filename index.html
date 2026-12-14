@@ -588,6 +588,7 @@ A.openSesK=t=>openSession(t.dataset.k);
 // En la versión web solo puede abrir un evento listo para guardar, sesión por sesión.
 const GC_FMT={inicial:'Inicial',nombre:'Nombre de pila',sesion:'Solo «Sesión»'};
 let gcP;const gcPlugin=()=>{if(gcP!==undefined)return gcP;const C=window.Capacitor;gcP=null;if(C&&C.isNativePlatform&&C.isNativePlatform())gcP=C.registerPlugin?C.registerPlugin('CapacitorCalendar'):(C.Plugins&&C.Plugins.CapacitorCalendar)||null;return gcP};
+const gcGoogle=c=>/@/.test(c.accountName||'')&&!/^(local|phone|my calendar|mi calendario)/i.test(c.accountName||'');
 const gcState=()=>Object.assign({fmt:'inicial',semanas:8,map:{}},S.cfg.gcal||{});
 function gcTitle(o,fmt){const n=first(o.p.nombre);const who=fmt==='nombre'?n:fmt==='sesion'?'':(n?n[0].toUpperCase()+'.':'');return `Sesión${who?' · '+who:''}${o.modalidad==='virtual'?' (virtual)':''}`}
 function gcWanted(semanas){const now=new Date();return occurrences(today(),addD(today(),7*semanas)).filter(o=>o.estado==='programada'&&o.start>now)}
@@ -606,13 +607,14 @@ async function openGcal(){
   try{const r=await P.requestFullCalendarAccess();if(r&&r.result&&r.result!=='granted'){sheet(`${head}<div class="stack" style="margin-top:12px">${say('sorprendido','Hmm… necesito permiso para usar tu calendario. Actívalo en <b>Ajustes → Aplicaciones → Froid → Permisos → Calendario</b>.')}<button class="btn primary" data-act="gcOpen">Intentar de nuevo</button></div>`);return}
     cals=((await P.listCalendars()).calendars||[]).filter(c=>c.allowsContentModifications!==false&&c.isImmutable!==true);
   }catch(e){toast('No pude abrir el calendario del teléfono.');return}
-  const gmail=c=>/@(gmail|googlemail)\.com$/i.test(c.accountName||'')||/google/i.test((c.source&&c.source.type)||'');
-  cals.sort((a,b)=>gmail(b)-gmail(a));
+  // Primero el calendario principal de la cuenta de Google (dueño = cuenta); al final los que solo viven en el teléfono.
+  const rank=c=>(gcGoogle(c)?2:0)+(c.ownerAccount&&c.ownerAccount===c.accountName?1:0)+(c.visible===false?-2:0);
+  cals.sort((a,b)=>rank(b)-rank(a));
   const sel=g.calId&&cals.find(c=>c.id===g.calId)?g.calId:(cals[0]&&cals[0].id);
   const n=gcWanted(g.semanas).length;
   sheet(`${head}<div class="stack" style="margin-top:12px">
     <div class="small">Manda a tu Google Calendar las sesiones programadas de las próximas <b>${g.semanas} semanas</b>. Si moviste o cancelaste alguna, la corrijo allá también. Tus otros eventos de Google no se tocan.</div>
-    <div><label class="f">Calendario</label><select class="in" id="gcCal">${cals.map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(c.title||c.internalTitle||'Calendario')}${c.accountName&&c.accountName!==c.title?' · '+esc(c.accountName):''}</option>`).join('')}</select></div>
+    <div><label class="f">Calendario</label><select class="in" id="gcCal">${cals.map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(c.title||c.internalTitle||'Calendario')}${c.accountName&&c.accountName!==c.title?' · '+esc(c.accountName):''}${gcGoogle(c)?'':' (solo en el teléfono)'}</option>`).join('')}</select></div>
     <div><label class="f">Semanas hacia adelante</label><div class="seg">${[4,8,12].map(w=>`<button class="${+g.semanas===w?'on':''}" data-act="gcWeeks" data-v="${w}">${w}</button>`).join('')}</div></div>
     ${fmtSeg}
     ${g.last?`<div class="muted small">Último envío: ${esc(new Date(g.last).toLocaleString('es-PE',{dateStyle:'medium',timeStyle:'short'}))}</div>`:''}
@@ -621,6 +623,7 @@ async function openGcal(){
   </div>`);
 }
 A.gcOpen=()=>openGcal();
+A.gcView=async t=>{const P=gcPlugin();try{await P.openCalendar({date:+t.dataset.d})}catch(_){toast('Abre Google Calendar para verlas.')}};
 A.gcFmt=async t=>{const g=gcState();g.fmt=t.dataset.v;const cal=$('#gcCal');if(cal)g.calId=cal.value;try{await gcSaveCfg(g);openGcal()}catch(_){}};
 A.gcWeeks=async t=>{const g=gcState();g.semanas=+t.dataset.v;const cal=$('#gcCal');if(cal)g.calId=cal.value;try{await gcSaveCfg(g);openGcal()}catch(_){}};
 A.gcSync=async t=>{
@@ -630,20 +633,32 @@ A.gcSync=async t=>{
     g.map={};
   }
   g.calId=calId;t.disabled=true;t.textContent='Enviando…';
-  const now=Date.now(),want=gcWanted(g.semanas),keep={};let nuevas=0,cambios=0,borradas=0,fallos=0;
+  const now=Date.now(),want=gcWanted(g.semanas),keep={};let nuevas=0,cambios=0,borradas=0,fallos=0,err='';
+  // Comprueba qué eventos de Froid siguen de verdad en ese calendario: si alguno no está (borrado a mano, o un envío anterior falló), se vuelve a crear.
+  try{const r=await P.listEventsInRange({from:now-36e5,to:now+(7*g.semanas+2)*864e5,calendarIds:[calId]});const ids=new Set((r.result||[]).map(e=>String(e.id)));
+    for(const[k,x]of Object.entries(g.map))if(x.s>now&&!ids.has(String(x.id)))delete g.map[k];}catch(_){}
   for(const o of want){
     const s=o.start.getTime(),e=s+50*60000,title=gcTitle(o,g.fmt),sig=`${s}|${title}`,prev=g.map[o.key];
     if(prev&&prev.sig===sig){keep[o.key]=prev;continue}
-    if(prev){try{await P.modifyEvent({id:prev.id,calendarId:calId,title,startDate:s,endDate:e});keep[o.key]={id:prev.id,sig,s};cambios++;continue}catch(_){}}
-    try{const r=await P.createEvent({calendarId:calId,title,startDate:s,endDate:e,description:'Desde Froid'});keep[o.key]={id:r.id,sig,s};prev?cambios++:nuevas++}catch(_){fallos++}
+    if(prev){try{await P.modifyEvent({id:prev.id,title,startDate:s,endDate:e});keep[o.key]={id:prev.id,sig,s};cambios++;continue}catch(_){}}
+    try{const r=await P.createEvent({calendarId:calId,title,startDate:s,endDate:e,description:'Desde Froid'});if(!r||r.id==null)throw new Error('sin id');keep[o.key]={id:String(r.id),sig,s};prev?cambios++:nuevas++}catch(x){fallos++;err=err||(x&&x.message)||String(x)}
   }
   const gone=Object.entries(g.map).filter(([k,x])=>!keep[k]&&x.s>now).map(([,x])=>x.id); // ya no van (canceladas, movidas fuera del rango, altas)
   if(gone.length){try{const r=await P.deleteEventsById({ids:gone});borradas=((r&&r.result&&r.result.deleted)||gone).length}catch(_){fallos++}}
   g.map=keep;g.last=new Date().toISOString();
   try{await gcSaveCfg(g)}catch(_){}
-  closeSheet();
+  // Confirmación: cuenta cuántos eventos de Froid hay ahora en ese calendario del teléfono.
+  let enCal=null;try{const r=await P.listEventsInRange({from:now-36e5,to:now+(7*g.semanas+2)*864e5,calendarIds:[calId]});const ids=new Set((r.result||[]).map(e=>String(e.id)));enCal=Object.values(keep).filter(x=>ids.has(String(x.id))).length}catch(_){}
+  const calName=$('#gcCal').selectedOptions[0].textContent;
   const parts=[nuevas&&`${nuevas} ${nuevas===1?'nueva':'nuevas'}`,cambios&&`${cambios} ${cambios===1?'cambiada':'cambiadas'}`,borradas&&`${borradas} ${borradas===1?'borrada':'borradas'}`].filter(Boolean);
-  toast(fallos?`Hmm… ${fallos} no se pudieron enviar. Intenta de nuevo.`:parts.length?`¡Listo! Google Calendar: ${parts.join(', ')}.`:'¡Listo! Google Calendar ya estaba al día.');
+  const firstS=want[0]&&want[0].start.getTime();
+  sheet(`<div class="row between" style="align-items:flex-start"><h2>Google Calendar</h2><button class="icon-btn" data-act="closeSheet" aria-label="Cerrar">${ICON.x}</button></div><div class="stack" style="margin-top:12px">
+    ${!want.length?say('pensativo','No hay sesiones programadas en las próximas semanas, así que no había nada que enviar.')
+      :fallos?say('sorprendido',`Hmm… <b>${fallos} de ${want.length}</b> no se pudieron guardar en «${esc(calName)}». Prueba con otro calendario de la lista.`)+`<div class="muted small">Detalle: ${esc(err)}</div>`
+      :say('feliz',`¡Listo! ${parts.length?parts.join(', ')+'.':'Ya estaba al día.'} Hay <b>${enCal==null?Object.keys(keep).length:enCal} sesiones</b> en «${esc(calName)}».`)}
+    ${want.length&&!fallos?`<div class="small">Google Calendar las recibe del teléfono en unos minutos. Si no aparecen, abre Google Calendar → ☰ y revisa que ese calendario esté marcado.</div>`:''}
+    ${firstS&&!fallos?`<button class="btn primary" data-act="gcView" data-d="${firstS}">Ver en el calendario</button>`:''}
+    <button class="btn ghost" data-act="closeSheet">Cerrar</button></div>`);
 };
 A.sesPanel=t=>openSession(t.dataset.k,t.dataset.p);
 A.sesSet=async t=>{const o=findOcc(t.dataset.k);const e=t.dataset.e;try{await saveOv(o,{estado:e});closeSheet();toast({asistio:'Marcada: asistió',no_asistio:'Marcada: no asistió (se cobra)',cancelo:'Cancelada sin cobro',cancelo_tarde:'Cancelada · se cobra'}[e])}catch(_){}};
