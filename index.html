@@ -7,6 +7,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#F3C9C1">
+<script>/* Tema de color elegido en Configuración → Apariencia (se aplica antes de dibujar, también en la pantalla de bloqueo) */
+var TEMAS={rosa:{n:'Rosa durazno',c:['#F3C9C1','#F2AE8A','#F8E2D7']},agua:{n:'Verde agua',c:['#CAEAE0','#9EDEDA','#DDF2F0']},crema:{n:'Amarillo y crema',c:['#EFE6C5','#EACA92','#F6EBD9']},lavanda:{n:'Lavanda y celeste',c:['#D5C8EC','#99C7E3','#DCEAF3']}};
+function aplicarTema(t){if(!TEMAS[t])t='rosa';var h=document.documentElement;if(t==='rosa')delete h.dataset.tema;else h.dataset.tema=t;var m=document.querySelector('meta[name=theme-color]');if(m)m.content=TEMAS[t].c[0];return t}
+try{aplicarTema(localStorage.getItem('froid-tema')||'rosa')}catch(e){}
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png?v=4">
 <link rel="apple-touch-icon" href="icon-192.png?v=4">
@@ -17,7 +22,7 @@
 :root{
   /* Identidad Froid */
   --ind:#2B2F8C;--blue:#1F63E0;--grn:#138A6B;--grn2:#0D7461;--pink:#F3C9C1;--cream:#F7EFE6;--paper:#FBF7F2;
-  --g1:#1F63E0;--g2:#2B2F8C;--peach:#F2AE8A;--grad:linear-gradient(to top,#F2AE8A 0%,#F3C9C1 100%);--gradV:linear-gradient(170deg,#F3C9C1 0%,#F3C2B4 45%,#F2AE8A 100%);
+  --g1:#1F63E0;--g2:#2B2F8C;--peach:#F2AE8A;--grad:linear-gradient(to top,var(--peach) 0%,var(--pink) 100%);--gradV:linear-gradient(170deg,var(--pink) 0%,var(--pinkM) 45%,var(--peach) 100%);
   --bg:#F7EFE6;--card:#FFFCF8;--ink:#2B2F8C;--ink2:#45486E;--mut:#6B6E8F;--line:#E9DED3;
   --pres:#1F63E0;--presSoft:#E4ECFB;--vir:#138A6B;--virSoft:#DDF1EA;
   --ok:#0D7461;--okSoft:#DDF1EA;--bad:#B4232C;--badSoft:#FBE3E1;--warnSoft:#FBE8E2;
@@ -46,7 +51,7 @@ h1,h2,h3{margin:0;letter-spacing:-.01em}
 
 /* Buttons */
 .btn{border:0;border-radius:14px;height:50px;padding:0 18px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;width:100%;font-size:15px}
-.btn.primary{background:var(--grad);color:var(--ind);font-weight:700;box-shadow:0 6px 16px rgba(242,174,138,.45)}
+.btn.primary{background:var(--grad);color:var(--ind);font-weight:700;box-shadow:0 6px 16px rgba(var(--glow),.45)}
 .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
 .btn.soft{background:var(--presSoft);color:#1747A6}
 .btn.danger{background:var(--badSoft);color:var(--bad)}
@@ -91,7 +96,7 @@ h1,h2,h3{margin:0;letter-spacing:-.01em}
 
 /* Menu */
 .hello{padding:22px 18px 6px}
-.menu-wash{background:linear-gradient(180deg,rgba(243,201,193,.55) 0%,rgba(242,174,138,.18) 55%,rgba(247,239,230,0) 100%)}
+.menu-wash{background:linear-gradient(180deg,rgba(var(--wash),.55) 0%,rgba(var(--glow),.18) 55%,transparent 100%)}
 .hello h2{font-size:26px;font-weight:700}
 .menu-item{display:flex;align-items:center;gap:14px;cursor:pointer;padding:14px 16px}
 .num{width:52px;height:52px;border-radius:16px;background:var(--grad);color:#fff;font-weight:700;font-size:20px;display:grid;place-items:center;flex:none}
@@ -113,7 +118,7 @@ h1,h2,h3{margin:0;letter-spacing:-.01em}
 .froid-empty p{margin:0;color:var(--ink2);font-size:14.5px;max-width:300px}
 
 /* Segmented */
-.seg{display:flex;background:#EBE0D5;border-radius:12px;padding:3px;gap:3px}
+.seg{display:flex;background:var(--seg);border-radius:12px;padding:3px;gap:3px}
 .seg button{flex:1;border:0;background:none;height:36px;border-radius:9px;font-weight:600;font-size:14px;color:var(--ink2);cursor:pointer}
 .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 
@@ -144,7 +149,7 @@ h1,h2,h3{margin:0;letter-spacing:-.01em}
 .scard.st-cancelo,.scard.st-cancelo_tarde{background:#EFE6DC;border-color:#CDBFB1}
 .scard.st-no_asistio{background:var(--badSoft);border-color:var(--bad)}
 .scard .nm{font-weight:700;font-size:15px}
-.fab{position:fixed;right:max(18px,calc(50% - 222px));bottom:24px;width:58px;height:58px;border-radius:50%;background:var(--grad);color:var(--ind);border:0;box-shadow:0 8px 22px rgba(242,174,138,.55);display:grid;place-items:center;cursor:pointer;z-index:30}
+.fab{position:fixed;right:max(18px,calc(50% - 222px));bottom:24px;width:58px;height:58px;border-radius:50%;background:var(--grad);color:var(--ind);border:0;box-shadow:0 8px 22px rgba(var(--glow),.55);display:grid;place-items:center;cursor:pointer;z-index:30}
 .fab svg{width:26px;height:26px}
 
 /* Lists */
@@ -173,10 +178,10 @@ textarea.in{height:auto;min-height:96px;padding:12px 14px;resize:vertical}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .slotrow{display:grid;grid-template-columns:1fr 112px 48px;gap:8px;margin-bottom:8px}
 .tp{display:grid;grid-template-columns:1fr 132px;gap:8px;align-items:center}.tp .seg button{height:40px}
-.ico{width:54px;height:54px;border-radius:50%;background:var(--grad);box-shadow:0 6px 14px rgba(242,174,138,.35);display:grid;place-items:center;flex:none;color:var(--ind)}
+.ico{width:54px;height:54px;border-radius:50%;background:var(--grad);box-shadow:0 6px 14px rgba(var(--glow),.35);display:grid;place-items:center;flex:none;color:var(--ind)}
 .ico svg{width:28px;height:28px}
 .menu-item h3{font-size:19px;font-weight:700}
-.menu-btn{display:flex;align-items:center;gap:14px;cursor:pointer;border-radius:20px;padding:20px 20px;background:var(--grad);color:#fff;box-shadow:0 10px 24px rgba(255,111,130,.30)}
+.menu-btn{display:flex;align-items:center;gap:14px;cursor:pointer;border-radius:20px;padding:20px 20px;background:var(--grad);color:#fff;box-shadow:0 10px 24px rgba(var(--glow2),.30)}
 .menu-btn h3{font-size:22px;font-weight:700}
 .menu-btn .sub{font-size:14px;opacity:.92;margin-top:2px}
 .menu-btn svg{color:#fff}
@@ -189,7 +194,7 @@ textarea.in{height:auto;min-height:96px;padding:12px 14px;resize:vertical}
 .sheet-bg{position:absolute;inset:0;background:rgba(30,32,90,.38);opacity:0;transition:opacity .2s}
 .sheet{position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:0 auto;background:var(--bg);border-radius:26px 26px 0 0;max-height:92vh;overflow:auto;padding:8px 18px calc(24px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .25s ease}
 .sheet-wrap.on .sheet{transform:none}.sheet-wrap.on .sheet-bg{opacity:1}
-.grab{width:42px;height:5px;border-radius:5px;background:#D9CABC;margin:4px auto 14px}
+.grab{width:42px;height:5px;border-radius:5px;background:var(--grab);margin:4px auto 14px}
 .sheet h2{font-size:21px;font-weight:700}
 .actgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .actbtn{border:1px solid var(--line);background:#fff;border-radius:16px;height:74px;font-weight:700;font-size:15px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
@@ -224,25 +229,32 @@ textarea.in{height:auto;min-height:96px;padding:12px 14px;resize:vertical}
 .actbtn svg{margin-bottom:2px}
 .doctext{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.55;max-height:55vh;overflow:auto}
 .recdot{width:16px;height:16px;border-radius:50%;background:var(--bad);animation:pl 1.2s infinite}
-.pbar{height:8px;border-radius:8px;background:#EBE0D5;overflow:hidden;margin:10px 0 6px}.pbar div{height:100%;width:0;background:var(--grad);transition:width .2s}
+.pbar{height:8px;border-radius:8px;background:var(--pbar);overflow:hidden;margin:10px 0 6px}.pbar div{height:100%;width:0;background:var(--grad);transition:width .2s}
 
 /* ===== Froid cálido: fondos sólidos de la paleta ===== */
-:root{--bg:#F8E2D7;--card:#FFF6EF;--line:#EDCFC2;--peachS:#F6C9AE;--apri:#F9DCC0}
-.top{background:rgba(248,226,215,.95)}
+:root{--pink:#F3C9C1;--pinkM:#F3C2B4;--peach:#F2AE8A;--bg:#F8E2D7;--card:#FFF6EF;--line:#EDCFC2;--peachS:#F6C9AE;--apri:#F9DCC0;--seg:#F1CDBF;--soft:#F3D6CA;--grab:#D9CABC;--pbar:#EBE0D5;--topbg:rgba(248,226,215,.95);--glow:242,174,138;--glow2:255,111,130;--wash:243,201,193}
+.top{background:var(--topbg)}
 .icon-btn,.btn.ghost,.tabs button,.in,.radio,.actbtn,.seg button.on,.week,.wk-head{background:var(--card)}
 .icon-btn,.btn.ghost,.tabs button,.in,.radio,.actbtn{border-color:var(--line)}
-.seg{background:#F1CDBF}
-.chip.gray{background:#F3D6CA}
-.alert.info{background:#F3D6CA}
+.seg{background:var(--seg)}
+.chip.gray{background:var(--soft)}
+.alert.info{background:var(--soft)}
 .sheet{background:var(--bg)}
 .hero{background:var(--pink);border-radius:0 0 30px 30px;padding-bottom:16px;margin-bottom:6px}
 .hero .top{background:transparent;backdrop-filter:none;position:relative}
 .hero .muted{color:#5E5F85}
-.hero .bubble,.hero .bubble::before{background:#FFF6EF}
+.hero .bubble,.hero .bubble::before{background:var(--card)}
 .menu-item.m1{background:var(--pink)}.menu-item.m2{background:var(--peachS)}.menu-item.m3{background:var(--apri)}
-.menu-item .ico{background:#FFF6EF;box-shadow:none}
+.menu-item .ico{background:var(--card);box-shadow:none}
 .menu-item .muted{color:#5E5F85}
-.banner{background:#FFF6EF}
+.banner{background:var(--card)}
+/* ===== Temas de color (Ajustes → Apariencia). Mismo diseño, solo cambia el tono. ===== */
+html[data-tema="agua"]{--pink:#CAEAE0;--pinkM:#C0E7DB;--peach:#9EDEDA;--bg:#DDF2F0;--card:#F2FCFB;--line:#CAE5DD;--peachS:#BCE8E5;--apri:#CBEEEC;--seg:#C8E8DE;--soft:#D2EBEA;--grab:#C2D3CE;--pbar:#D9E7E6;--topbg:rgba(221,242,240,.95);--glow:158,222,218;--glow2:138,228,201;--wash:202,234,224}
+html[data-tema="crema"]{--pink:#EFE6C5;--pinkM:#EEE3B9;--peach:#EACA92;--bg:#F6EBD9;--card:#FEF9F0;--line:#EAE2C5;--peachS:#F1DAB3;--apri:#F5E3C4;--seg:#EDE4C3;--soft:#F0E3CD;--grab:#D7D1BE;--pbar:#E9E2D7;--topbg:rgba(246,235,217,.95);--glow:234,202,146;--glow2:244,218,122;--wash:239,230,197}
+html[data-tema="lavanda"]{--pink:#D5C8EC;--pinkM:#CDBDEA;--peach:#99C7E3;--bg:#DCEAF3;--card:#F1F8FD;--line:#D3C8E7;--peachS:#B8D8EC;--apri:#C8E1F1;--seg:#D3C6EA;--soft:#D0E2ED;--grab:#C8C0D5;--pbar:#D8E2E8;--topbg:rgba(220,234,243,.95);--glow:153,199,227;--glow2:169,131,235;--wash:213,200,236}
+.tema-op{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;width:100%;text-align:left;font:inherit;color:var(--ink)}
+.tema-op.on{border:2px solid var(--ind)}
+.tema-sw{display:flex;flex:none}.tema-sw i{width:22px;height:22px;border-radius:50%;border:2px solid #fff;margin-left:-6px;box-shadow:0 1px 3px rgba(0,0,0,.12)}.tema-sw i:first-child{margin-left:0}
 </style>
 </head>
 <body>
@@ -1206,6 +1218,11 @@ function vConfig(){
     <div class="muted small">La tarifa por defecto se usa para pacientes nuevos. Para cambiar la de un paciente, edítala en su ficha.</div>
     <button class="btn primary" data-act="cfgSave">Guardar</button>
   </div>
+  <div class="sec-title">Apariencia</div>
+  <div class="card stack">
+    <div class="small">Elige los colores de Froid. Solo cambia el tono: todo lo demás queda igual.</div>
+    ${Object.keys(TEMAS).map(k=>`<button class="tema-op ${temaActual()===k?'on':''}" data-act="tema" data-v="${k}"><span class="tema-sw">${TEMAS[k].c.map(c=>`<i style="background:${c}"></i>`).join('')}</span><b class="grow">${esc(TEMAS[k].n)}</b>${temaActual()===k?'<span class="chip gray">En uso</span>':''}</button>`).join('')}
+  </div>
   <div class="sec-title">Respaldo en Proton Drive</div>
   <div class="card stack">
     <div class="small">Crea un archivo con <b>todo</b> (pacientes, cuentas, audios y escritos), cifrado con tu contraseña. Luego eliges <b>Proton Drive</b> en el menú Compartir. Sin tu contraseña nadie puede abrirlo, ni siquiera Proton.</div>
@@ -1232,6 +1249,8 @@ function vConfig(){
 }
 async function storageInfo(){const el=$('#stInfo');if(!el)return;try{const e=await navigator.storage.estimate();const p=navigator.storage.persisted?await navigator.storage.persisted():false;el.innerHTML=`Espacio usado: ${fmtSize(e.usage||0)}${p?' · Protegido contra borrado automático':''}`}catch(_){}}
 A.cfgSave=async()=>{const c=clone(S.cfg)||{};c.nombre=$('#cNom').value.trim();c.tarifa=+$('#cTar').value||DEF.tarifa;c.consultorio=+$('#cCons').value||0;c.hIni=Math.max(0,Math.min(23,+$('#cH0').value||DEF.hIni));c.hFin=Math.max(c.hIni+1,Math.min(24,+$('#cH1').value||DEF.hFin));try{await setDoc('config/app',c);toast('Guardado')}catch(_){}};
+function temaActual(){let t='rosa';try{t=localStorage.getItem('froid-tema')||'rosa'}catch(_){}return TEMAS[t]?t:'rosa'}
+A.tema=t=>{const v=aplicarTema(t.dataset.v);try{localStorage.setItem('froid-tema',v)}catch(_){}render()};
 A.cfgLock=async t=>{const c=clone(S.cfg)||{};c.bloqueo=+t.dataset.v;try{await setDoc('config/app',c);bump()}catch(_){}};
 A.lockNow=()=>lockNow();
 /* --- respaldo --- */
