@@ -959,7 +959,7 @@ async function onMatFiles(i){
 A.matRec=async t=>{
   const pid=t.dataset.id;const fecha=($('#matF')&&$('#matF').value)||today();
   if(!navigator.mediaDevices||!window.MediaRecorder){toast('Este teléfono no permite grabar desde la app. Usa la Grabadora.');return}
-  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(_){toast('No se pudo usar el micrófono. Revisa el permiso de la app.');return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){micHelp(pid,e);return}
   const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg;codecs=opus'].find(m=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))||'';
   const rec=new MediaRecorder(stream,mime?{mimeType:mime}:{});const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   const t0=Date.now();ui.recording=true;
@@ -975,6 +975,30 @@ A.matRec=async t=>{
   $('#recStop',sh).onclick=()=>stop(true);$('#recCancel',sh).onclick=()=>stop(false);
   rec.start(1000);
 };
+/* --- ayuda cuando el micrófono no está disponible --- */
+async function micHelp(pid,e){
+  const name=(e&&e.name)||'';let st='';
+  try{if(navigator.permissions){st=(await navigator.permissions.query({name:'microphone'})).state}}catch(_){}
+  let titulo,intro,pasos;
+  if(name==='NotFoundError'||name==='OverconstrainedError'){
+    titulo='No encuentro un micrófono';intro='El teléfono no le muestra ningún micrófono a Froid.';
+    pasos=['Si tienes audífonos o un parlante Bluetooth conectado, desconéctalo y vuelve a intentar.','Si sigue igual, reinicia el teléfono.'];
+  }else if(name==='NotReadableError'||name==='AbortError'){
+    titulo='El micrófono está ocupado o apagado';intro='Android no deja que Froid use el micrófono en este momento.';
+    pasos=['Cierra otras apps que puedan estar usándolo (Grabadora, WhatsApp, llamadas).','Desliza dos veces desde arriba de la pantalla y revisa que <b>Acceso al micrófono</b> esté activado.','En <b>Ajustes de Android → Aplicaciones → Chrome → Permisos → Micrófono</b>, elige <b>Permitir solo mientras se usa la app</b>.'];
+  }else{
+    titulo='Froid necesita permiso para el micrófono';
+    intro='Froid funciona dentro de Chrome, así que el permiso no aparece en los ajustes de la app: se da en Chrome. '+(st==='denied'?'Ahora mismo está <b>bloqueado</b>, por eso no te lo vuelve a preguntar.':'');
+    pasos=['Abre <b>Chrome</b> (el navegador, no Froid).','Toca <b>⋮</b> arriba a la derecha → <b>Configuración</b> → <b>Configuración de sitios</b> → <b>Micrófono</b>.','Revisa que el interruptor general esté <b>activado</b>.','Si en <b>Bloqueados</b> aparece <b>fernandoprietocoz.github.io</b>, tócalo y elige <b>Permitir</b>.','Si Chrome tampoco tiene permiso: <b>Ajustes de Android → Aplicaciones → Chrome → Permisos → Micrófono → Permitir solo mientras se usa la app</b>.','Vuelve a Froid y toca <b>Intentar de nuevo</b>.'];
+  }
+  const sh=sheet(`<div class="row between"><h2>${titulo}</h2><button class="icon-btn" data-act="closeSheet">${ICON.x}</button></div>
+    <p class="muted" style="margin:10px 0 6px">${intro}</p>
+    <ol style="margin:8px 0 18px;padding-left:20px;line-height:1.5">${pasos.map(x=>`<li style="margin-bottom:8px">${x}</li>`).join('')}</ol>
+    <div class="stack"><button class="btn primary" data-act="matRec" data-id="${esc(pid)}">Intentar de nuevo</button>
+    <button class="btn ghost" data-act="closeSheet">Mientras tanto, usaré la Grabadora</button></div>
+    ${name?`<div class="muted" style="font-size:11px;margin-top:12px;text-align:center">Detalle: ${esc(name)}${st?' · '+esc(st):''}</div>`:''}`);
+  return sh;
+}
 /* --- nota escrita en la app --- */
 A.matNote=t=>openNote(t.dataset.id,null);
 function openNote(pid,mid){
