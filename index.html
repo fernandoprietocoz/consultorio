@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#F3C9C1">
 <script>/* Tema de color elegido en Configuración → Apariencia (se aplica antes de dibujar, también en la pantalla de bloqueo) */
-var TEMAS={rosa:{n:'Rosa durazno',c:['#F3C9C1','#F2AE8A','#F8E2D7']},agua:{n:'Verde agua',c:['#CAEAE0','#9EDEDA','#DDF2F0']},crema:{n:'Amarillo y crema',c:['#EFE6C5','#EACA92','#F6EBD9']},lavanda:{n:'Lavanda y celeste',c:['#D5C8EC','#99C7E3','#DCEAF3']}};
+var TEMAS={rosa:{n:'Rosa durazno',c:['#F3C9C1','#F2AE8A','#F8E2D7']},agua:{n:'Verde agua',c:['#CAEAE0','#9ED7DE','#DDEFF2']},crema:{n:'Amarillo y crema',c:['#EFE6C5','#E3C46F','#F8EFD7']},lavanda:{n:'Lavanda y celeste',c:['#D5C8EC','#99C7E3','#DCEAF3']}};
 function aplicarTema(t){if(!TEMAS[t])t='rosa';var h=document.documentElement;if(t==='rosa')delete h.dataset.tema;else h.dataset.tema=t;var m=document.querySelector('meta[name=theme-color]');if(m)m.content=TEMAS[t].c[0];return t}
 try{aplicarTema(localStorage.getItem('froid-tema')||'rosa')}catch(e){}
 </script>
@@ -249,8 +249,8 @@ textarea.in{height:auto;min-height:96px;padding:12px 14px;resize:vertical}
 .menu-item .muted{color:#5E5F85}
 .banner{background:var(--card)}
 /* ===== Temas de color (Ajustes → Apariencia). Mismo diseño, solo cambia el tono. ===== */
-html[data-tema="agua"]{--pink:#CAEAE0;--pinkM:#C0E7DB;--peach:#9EDEDA;--bg:#DDF2F0;--card:#F2FCFB;--line:#CAE5DD;--peachS:#BCE8E5;--apri:#CBEEEC;--seg:#C8E8DE;--soft:#D2EBEA;--grab:#C2D3CE;--pbar:#D9E7E6;--topbg:rgba(221,242,240,.95);--glow:158,222,218;--glow2:138,228,201;--wash:202,234,224}
-html[data-tema="crema"]{--pink:#EFE6C5;--pinkM:#EEE3B9;--peach:#EACA92;--bg:#F6EBD9;--card:#FEF9F0;--line:#EAE2C5;--peachS:#F1DAB3;--apri:#F5E3C4;--seg:#EDE4C3;--soft:#F0E3CD;--grab:#D7D1BE;--pbar:#E9E2D7;--topbg:rgba(246,235,217,.95);--glow:234,202,146;--glow2:244,218,122;--wash:239,230,197}
+html[data-tema="agua"]{--pink:#CAEAE0;--pinkM:#C0E7DB;--peach:#9ED7DE;--bg:#DDEFF2;--card:#F2FBFC;--line:#CAE5DD;--peachS:#BCE3E8;--apri:#CBEAEE;--seg:#C8E8DE;--soft:#D2E8EB;--grab:#C2D3CE;--pbar:#D9E5E7;--topbg:rgba(221,239,242,.95);--glow:158,215,222;--glow2:138,228,201;--wash:202,234,224}
+html[data-tema="crema"]{--pink:#EFE6C5;--pinkM:#EEE3B9;--peach:#E3C46F;--bg:#F8EFD7;--card:#FFFAEF;--line:#EAE2C5;--peachS:#EED79F;--apri:#F9E9C0;--seg:#EDE4C3;--soft:#F3E7CA;--grab:#D7D1BE;--pbar:#EBE5D5;--topbg:rgba(248,239,215,.95);--glow:227,196,111;--glow2:244,218,122;--wash:239,230,197}
 html[data-tema="lavanda"]{--pink:#D5C8EC;--pinkM:#CDBDEA;--peach:#99C7E3;--bg:#DCEAF3;--card:#F1F8FD;--line:#D3C8E7;--peachS:#B8D8EC;--apri:#C8E1F1;--seg:#D3C6EA;--soft:#D0E2ED;--grab:#C8C0D5;--pbar:#D8E2E8;--topbg:rgba(220,234,243,.95);--glow:153,199,227;--glow2:169,131,235;--wash:213,200,236}
 .tema-op{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;width:100%;text-align:left;font:inherit;color:var(--ink)}
 .tema-op.on{border:2px solid var(--ind)}
