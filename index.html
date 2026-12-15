@@ -642,39 +642,65 @@ function openPend(id,pid,modo){
 A.pendModo=t=>openPend(null,t.dataset.pid,t.dataset.m);
 /* ---- Mensajes por WhatsApp, uno por paciente, saludando por su nombre ---- */
 function waNum(tel){let d=String(tel||'').replace(/[^\d]/g,'');if(!d)return'';if(d.startsWith('00'))d=d.slice(2);if(d.length===9&&d[0]==='9')d='51'+d;return d.length>=8?d:''}
-const conNombre=(tx,p)=>tx.replace(/\(\s*nombre\s*\)/gi,first(p.nombre));
+const conNombre=(tx,p)=>tx.replace(/\(\s*nombre\s*\)/gi,typeof p==='string'?p:first(p.nombre));
+/* Edad: se guarda la edad y la fecha en que se anotó, y avanza sola cada año. */
+function edadHoy(p){if(p.edad===''||p.edad==null||isNaN(+p.edad))return null;const e=+p.edad;if(!p.edadFecha)return e;const a=parseD(p.edadFecha),b=parseD(today());let y=b.getFullYear()-a.getFullYear();if(b.getMonth()<a.getMonth()||(b.getMonth()===a.getMonth()&&b.getDate()<a.getDate()))y--;return e+Math.max(0,y)}
+const esMenor=p=>{const e=edadHoy(p);return e!=null&&e<18};
+const waGrupo=l=>{const m=String(l||'').match(/chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9]{10,})/);return m?m[1]:''};
+const papas=p=>[[p.pa1Nombre,p.pa1Tel],[p.pa2Nombre,p.pa2Tel]].map(([n,t])=>({nombre:first(n),num:waNum(t)}));
+/* A quién le llega un mensaje de Froid: al paciente o, si es menor, a sus papás (chat grupal, uno, otro o ambos por separado). */
+function destinos(p){
+  if(esMenor(p)){const[a,b]=papas(p);const g=waGrupo(p.grupoWA);const juntos=[a.nombre,b.nombre].filter(Boolean).join(' y ');
+    const uno=x=>x.num?[{num:x.num,saludo:x.nombre||first(p.nombre),quien:x.nombre||'papá/mamá'}]:[];
+    const ambos=[...uno(a),...uno(b)];
+    const modo=p.msgA||(g?'grupo':'ambos');
+    let d=modo==='grupo'&&g?[{grupo:g,saludo:juntos||first(p.nombre),quien:'chat de los papás'}]:modo==='p1'?uno(a):modo==='p2'?uno(b):ambos;
+    if(!d.length)d=g?[{grupo:g,saludo:juntos||first(p.nombre),quien:'chat de los papás'}]:ambos;
+    if(d.length)return d}
+  const n=waNum(p.telefono);return n?[{num:n,saludo:first(p.nombre),quien:''}]:[]}
+const destTxt=p=>{const d=destinos(p);return d.length&&d[0].quien?' · '+d.map(x=>x.quien).join(' y '):''};
 function openMsg(sh,pid){
   const ps=pacsActivos();const sel=new Set(pid?[pid]:[]);
   const box=sh.querySelector('.stack');
   box.innerHTML=`<div><label class="f">Mensaje</label><textarea class="in" id="msT" style="min-height:120px">Hola (nombre), </textarea>
-    <div class="muted small" style="margin-top:6px">Donde escribas <b>(nombre)</b> irá el nombre de cada paciente. Cada uno lo recibe por separado en WhatsApp.</div></div>
+    <div class="muted small" style="margin-top:6px">Donde escribas <b>(nombre)</b> irá el nombre de cada paciente. Cada uno lo recibe por separado en WhatsApp. Si es menor de edad, va a sus papás y (nombre) será el de ellos.</div></div>
     <div><div class="row between"><label class="f" style="margin:0">¿Para quién?</label><button type="button" class="link small" id="msAll">Todos</button></div>
-    <div class="pd-pick" id="msP" style="margin-top:8px">${ps.map(p=>{const ok=!!waNum(p.telefono);return `<button type="button" data-v="${esc(p.id)}" class="${sel.has(p.id)?'on':''}" ${ok?'':'disabled title="Sin teléfono en su ficha"'}>${esc(first(p.nombre))}${ok?'':' · sin número'}</button>`}).join('')}</div></div>
+    <div class="pd-pick" id="msP" style="margin-top:8px">${ps.map(p=>{const ok=destinos(p).length>0;return `<button type="button" data-v="${esc(p.id)}" class="${sel.has(p.id)?'on':''}" ${ok?'':'disabled title="Sin teléfono en su ficha"'}>${esc(first(p.nombre))}${ok?esc(destTxt(p)):' · sin número'}</button>`}).join('')}</div></div>
     <div class="muted small" id="msPrev"></div>
     <button class="btn primary" id="msGo">${ICON.wa.replace('<svg','<svg width="18"')} Enviar por WhatsApp</button>`;
-  const prev=()=>{const tx=$('#msT',sh).value;const p=ps.find(q=>sel.has(q.id));$('#msPrev',sh).innerHTML=p?`Así le llegará a ${esc(first(p.nombre))}: <i>${esc(conNombre(tx,p))}</i>`:'';
+  const prev=()=>{const tx=$('#msT',sh).value;const p=ps.find(q=>sel.has(q.id));const d0=p&&destinos(p)[0];$('#msPrev',sh).innerHTML=d0?`Así le llegará a ${esc(d0.quien&&!d0.grupo?d0.quien:d0.grupo?'los papás de '+first(p.nombre):first(p.nombre))}: <i>${esc(conNombre(tx,d0.saludo))}</i>`:'';
     $('#msGo',sh).lastChild.textContent=sel.size>1?` Enviar a ${sel.size} pacientes`:' Enviar por WhatsApp';
-    const con=ps.filter(p=>waNum(p.telefono));$('#msAll',sh).textContent=con.length&&con.every(p=>sel.has(p.id))?'Quitar todos':'Todos'};
+    const con=ps.filter(p=>destinos(p).length);$('#msAll',sh).textContent=con.length&&con.every(p=>sel.has(p.id))?'Quitar todos':'Todos'};
   $('#msP',sh).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const v=b.dataset.v;sel.has(v)?sel.delete(v):sel.add(v);b.classList.toggle('on',sel.has(v));prev()});
-  $('#msAll',sh).addEventListener('click',()=>{const con=ps.filter(p=>waNum(p.telefono));const all=con.every(p=>sel.has(p.id));sel.clear();if(!all)con.forEach(p=>sel.add(p.id));sh.querySelectorAll('#msP button').forEach(b=>b.classList.toggle('on',sel.has(b.dataset.v)));prev()});
+  $('#msAll',sh).addEventListener('click',()=>{const con=ps.filter(p=>destinos(p).length);const all=con.every(p=>sel.has(p.id));sel.clear();if(!all)con.forEach(p=>sel.add(p.id));sh.querySelectorAll('#msP button').forEach(b=>b.classList.toggle('on',sel.has(b.dataset.v)));prev()});
   $('#msT',sh).addEventListener('input',prev);prev();
   $('#msGo',sh).addEventListener('click',async()=>{const tx=$('#msT',sh).value.trim();if(!tx||/^hola \(nombre\),?$/i.test(tx)){toast('Escribe el mensaje.');return}if(!sel.size){toast('Elige al menos un paciente.');return}
-    const cola=ps.filter(p=>sel.has(p.id));const todos=cola.length>1&&cola.length===ps.filter(p=>waNum(p.telefono)).length;
+    const cola=ps.filter(p=>sel.has(p.id));const todos=cola.length>1&&cola.length===ps.filter(p=>destinos(p).length).length;
     const rid=newId();await setDoc('pendientes/'+rid,{tipo:'msg',texto:tx,pids:cola.map(p=>p.id),todos:todos||undefined,creado:new Date().toISOString(),hecho:new Date().toISOString()});
-    ui.envio={tx,cola:cola.map(p=>p.id),i:0,rid};enviarSiguiente()});
+    ui.envio={tx,cola:cola.map(p=>p.id),pasos:cola.flatMap(p=>destinos(p).map(d=>({pid:p.id,d}))),i:0,rid};enviarSiguiente()});
   setTimeout(()=>{const t=$('#msT',sh);if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},250);
 }
 function abrirWA(num,texto){const q=encodeURIComponent(texto);if(NATIVE){location.href=`whatsapp://send?phone=${num}&text=${q}`}else window.open(`https://wa.me/${num}?text=${q}`,'_blank','noopener')}
+/* Un chat grupal no acepta texto ya escrito: Froid copia el mensaje y abre el grupo para pegarlo. */
+function abrirGrupo(code){const u=`https://chat.whatsapp.com/${code}`;if(NATIVE)location.href=u;else window.open(u,'_blank','noopener')}
+async function copiar(tx){try{await navigator.clipboard.writeText(tx);return true}catch(_){try{const t=document.createElement('textarea');t.value=tx;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();return ok}catch(__){return false}}}
+A.abrirGrupoPac=t=>{const p=S.pac[t.dataset.id];const g=p&&waGrupo(p.grupoWA);if(g)abrirGrupo(g);else toast('Pega primero el enlace del chat grupal.')};
 function enviarSiguiente(){const E=ui.envio;if(!E)return;if(!Vault.unlocked()){ui.envio=null;return}
-  if(E.i>=E.cola.length){ui.envio=null;closeSheet();toast(E.cola.length>1?`Listo: mensaje enviado a ${E.cola.length} pacientes.`:'Listo: mensaje enviado.');return}
-  const p=S.pac[E.cola[E.i]];if(!p){E.i++;return enviarSiguiente()}
-  const n=E.cola.length;
-  sheet(`<h2>Enviando por WhatsApp</h2><p class="muted">${n>1?`${E.i+1} de ${n} · `:''}<b>${esc(first(p.nombre))}</b></p><div class="pbar"><div style="width:${Math.round(E.i/n*100)}%"></div></div>
-    <p class="small muted">Se abre WhatsApp con el mensaje escrito para ${esc(first(p.nombre))}. Toca enviar ahí y vuelve a Froid: ${n>1?'sigo con el siguiente solo.':'listo.'}</p>
-    <div class="stack"><button class="btn primary" id="evGo">Abrir WhatsApp</button><button class="btn ghost" id="evStop">${n>1?'Detener el envío':'Cancelar'}</button></div>`).parentNode.querySelector('.sheet-bg').removeAttribute('data-act');
-  const go=()=>{E.fuera=true;E.i++;abrirWA(waNum(p.telefono),conNombre(E.tx,p))};
-  $('#evGo').onclick=go;$('#evStop').onclick=()=>{ui.envio=null;closeSheet();const R=S.pend[E.rid];if(R){if(!E.i)delDoc('pendientes/'+E.rid);else{const d=clone(R);d.pids=E.cola.slice(0,E.i);delete d.todos;setDoc('pendientes/'+E.rid,d)}}toast(E.i?`Se envió a ${E.i} de ${n}.`:'Envío cancelado.')};
-  if(E.i===0||E.auto)setTimeout(()=>{if(ui.envio===E&&!E.fuera)go()},E.i===0?300:900);
+  const P=E.pasos,n=P.length;
+  const hechos=()=>[...new Set(P.slice(0,E.i).map(x=>x.pid))];
+  if(E.i>=n){ui.envio=null;closeSheet();toast(E.cola.length>1?`Listo: mensaje enviado a ${E.cola.length} pacientes.`:'Listo: mensaje enviado.');return}
+  const{pid,d}=P[E.i];const p=S.pac[pid];if(!p){E.i++;return enviarSiguiente()}
+  const para=d.grupo?`el chat de los papás de ${esc(first(p.nombre))}`:d.quien?`${esc(d.quien)} (papá/mamá de ${esc(first(p.nombre))})`:esc(first(p.nombre));
+  const tx=conNombre(E.tx,d.saludo);
+  sheet(`<h2>Enviando por WhatsApp</h2><p class="muted">${n>1?`${E.i+1} de ${n} · `:''}<b>${para}</b></p><div class="pbar"><div style="width:${Math.round(E.i/n*100)}%"></div></div>
+    ${d.grupo?`<p class="small muted">WhatsApp no deja escribir el mensaje en un grupo desde otra app. Froid lo copia y abre el chat: <b>mantén el dedo en la caja de texto → Pegar</b> y envía. Luego vuelve a Froid${n>1?' y sigo con el siguiente.':'.'}</p><div class="card small" style="white-space:pre-wrap">${esc(tx)}</div>`
+    :`<p class="small muted">Se abre WhatsApp con el mensaje escrito para ${para}. Toca enviar ahí y vuelve a Froid: ${n>1?'sigo con el siguiente solo.':'listo.'}</p>`}
+    <div class="stack"><button class="btn primary" id="evGo">${d.grupo?'Copiar mensaje y abrir el chat':'Abrir WhatsApp'}</button><button class="btn ghost" id="evStop">${n>1?'Detener el envío':'Cancelar'}</button></div>`).parentNode.querySelector('.sheet-bg').removeAttribute('data-act');
+  const go=async()=>{if(d.grupo){const ok=await copiar(tx);if(!ok)toast('No pude copiar: copia el texto de arriba a mano.')}
+    E.fuera=true;E.i++;d.grupo?abrirGrupo(d.grupo):abrirWA(d.num,tx)};
+  $('#evGo').onclick=go;$('#evStop').onclick=()=>{ui.envio=null;closeSheet();const R=S.pend[E.rid];const ya=hechos();if(R){if(!ya.length)delDoc('pendientes/'+E.rid);else{const x=clone(R);x.pids=ya;delete x.todos;setDoc('pendientes/'+E.rid,x)}}toast(ya.length?`Se envió a ${ya.length} de ${E.cola.length}.`:'Envío cancelado.')};
+  // Los chats grupales necesitan un toque (para poder copiar el mensaje); los demás se abren solos.
+  if(!d.grupo&&(E.i===0||E.auto))setTimeout(()=>{if(ui.envio===E&&!E.fuera)go()},E.i===0?300:900);
 }
 document.addEventListener('visibilitychange',()=>{const E=ui.envio;if(document.visibilityState==='visible'&&E&&E.fuera){E.fuera=false;E.auto=true;setTimeout(enviarSiguiente,250)}});
 
@@ -923,7 +949,7 @@ A.openPac=t=>openPatient(t.dataset.id);
 
 function openPatient(id){
   const isNew=!id;const t=today();
-  const p=isNew?{nombre:'',telefono:'',dni:'',ruc:'',emNombre:'',emTel:'',notas:'',modalidad:'presencial',pago:'mensual',inicio:t,horarios:[],tarifas:[{desde:'2000-01-01',monto:cfg('tarifa')}]}:clone(S.pac[id]);
+  const p=isNew?{nombre:'',edad:'',telefono:'',dni:'',ruc:'',emNombre:'',emTel:'',pa1Nombre:'',pa1Tel:'',pa2Nombre:'',pa2Tel:'',grupoWA:'',notas:'',modalidad:'presencial',pago:'mensual',inicio:t,horarios:[],tarifas:[{desde:'2000-01-01',monto:cfg('tarifa')}]}:clone(S.pac[id]);
   if(!p){toast('Paciente no encontrado');return}
   const cur=scheduleAt(p,t)||scheduleAt(p,'9999-12-31')||{slots:[]};
   const F={slots:clone(cur.slots||[]),orig:JSON.stringify((cur.slots||[]).map(s=>[+s.dia,s.hora]).sort()),tar:tarifaEn(p,t)};
@@ -937,8 +963,16 @@ function openPatient(id){
   ${isNew?'':`<div class="card" style="margin-top:14px"><div class="row between"><div><div class="muted small">Saldo pendiente</div><div class="big ${sd>0.009?'amount due':''}" style="font-size:26px">${money(Math.max(sd,0))}</div>${sd<-0.009?`<div class="small" style="color:var(--ok)">A favor: ${money(-sd)}</div>`:''}</div><button class="btn soft sm" data-act="openPagos" data-id="${esc(id)}">Pagos</button></div><div class="muted small" style="margin-top:6px">Este mes: ${mesSes.length} ${mesSes.length===1?'sesión':'sesiones'} · ${money(mesSes.reduce((s,o)=>s+costo(o),0))}</div></div>`}
   <form class="stack" id="pf" style="margin-top:16px" autocomplete="off">
     <div><label class="f">Nombre de pila *</label><input class="in" name="nombre" value="${esc(p.nombre)}" placeholder="Solo el nombre, sin apellidos" required></div>
-    <div class="grid2"><div><label class="f">Teléfono</label><input class="in" name="telefono" inputmode="tel" value="${esc(p.telefono)}"></div><div><label class="f">DNI</label><input class="in" name="dni" inputmode="numeric" value="${esc(p.dni)}"></div></div>
-    <div><label class="f">RUC</label><input class="in" name="ruc" inputmode="numeric" value="${esc(p.ruc)}"></div>
+    <div class="grid2"><div><label class="f">Edad</label><input class="in" name="edad" type="number" min="0" max="120" step="1" inputmode="numeric" placeholder="Años" value="${edadHoy(p)??''}"></div><div><label class="f">Teléfono</label><input class="in" name="telefono" inputmode="tel" value="${esc(p.telefono)}"></div></div>
+    <div id="papas" class="stack" style="display:${esMenor(p)?'':'none'};gap:10px">
+      <div class="sec-title" style="margin:6px 0 0">Papás <span class="muted small" style="font-weight:400">· es menor de edad</span></div>
+      <div class="grid2"><div><label class="f">Nombre (papá o mamá)</label><input class="in" name="pa1Nombre" placeholder="Nombre" value="${esc(p.pa1Nombre||'')}"></div><div><label class="f">Teléfono</label><input class="in" name="pa1Tel" inputmode="tel" value="${esc(p.pa1Tel||'')}"></div></div>
+      <div class="grid2"><div><label class="f">Nombre (papá o mamá)</label><input class="in" name="pa2Nombre" placeholder="Nombre" value="${esc(p.pa2Nombre||'')}"></div><div><label class="f">Teléfono</label><input class="in" name="pa2Tel" inputmode="tel" value="${esc(p.pa2Tel||'')}"></div></div>
+      <div><label class="f">Chat grupal con los papás (WhatsApp)</label><div class="row" style="gap:8px"><input class="in grow" name="grupoWA" inputmode="url" placeholder="https://chat.whatsapp.com/…" value="${esc(p.grupoWA||'')}">${!isNew&&waGrupo(p.grupoWA)?`<button type="button" class="btn soft sm" style="flex:none" data-act="abrirGrupoPac" data-id="${esc(id)}">${ICON.wa.replace('<svg','<svg width="18"')} Abrir</button>`:''}</div>
+        <div class="muted small" style="margin-top:4px">En WhatsApp abre el grupo → toca su nombre → <b>Invitar al grupo mediante enlace</b> → Copiar enlace, y pégalo aquí.</div></div>
+      <div><label class="f">Los mensajes de Froid van a</label>${seg('msgA',p.msgA||(waGrupo(p.grupoWA)?'grupo':'ambos'),[['grupo','Grupo'],['ambos','Ambos'],['p1','Solo '+esc(first(p.pa1Nombre)||'el 1.º')],['p2','Solo '+esc(first(p.pa2Nombre)||'el 2.º')]])}</div>
+    </div>
+    <div class="grid2"><div><label class="f">DNI</label><input class="in" name="dni" inputmode="numeric" value="${esc(p.dni)}"></div><div><label class="f">RUC</label><input class="in" name="ruc" inputmode="numeric" value="${esc(p.ruc)}"></div></div>
     <div class="grid2"><div><label class="f">Contacto de emergencia</label><input class="in" name="emNombre" placeholder="Nombre" value="${esc(p.emNombre)}"></div><div><label class="f">Teléfono emergencia</label><input class="in" name="emTel" inputmode="tel" value="${esc(p.emTel)}"></div></div>
     <div class="grid2"><div><label class="f">Tarifa por sesión (S/)</label><input class="in" name="tarifa" type="number" min="0" step="1" value="${F.tar}"></div><div><label class="f">Inicio</label><input class="in" name="inicio" type="date" value="${esc(p.inicio||t)}"></div></div>
     <label class="radio"><input type="checkbox" name="primeraGratis" ${p.primeraGratis?'checked':''}><div><b>Primera sesión</b><div class="muted small">Su primera sesión no se cobra. La tarifa de arriba aplica desde la segunda.</div></div></label>
@@ -964,6 +998,10 @@ function openPatient(id){
     const rm=e.target.closest('[data-rm]');if(rm){F.slots.splice(+rm.dataset.rm,1);drawSlots()}});
   sh.addEventListener('change',e=>{if(e.target.dataset.sd!=null)F.slots[+e.target.dataset.sd].dia=+e.target.value;const w=e.target.closest('[data-tpi]');if(w)F.slots[+w.dataset.tpi].hora=tpVal(w);chk()});
   sh.addEventListener('input',chk);
+  form.edad.addEventListener('input',()=>{const v=form.edad.value;$('#papas',sh).style.display=v!==''&&+v<18?'':'none'});
+  // Si pega el enlace del grupo y no eligió a mano, los mensajes van al grupo.
+  let msgAToc=!isNew&&!!p.msgA;sh.querySelector('[data-seg="msgA"]').addEventListener('click',()=>msgAToc=true);
+  form.grupoWA.addEventListener('input',()=>{if(msgAToc)return;const v=waGrupo(form.grupoWA.value)?'grupo':'ambos';sh.querySelectorAll('[data-seg="msgA"] button').forEach(x=>x.classList.toggle('on',x.dataset.v===v))});
   drawSlots();
   form.addEventListener('submit',async e=>{
     e.preventDefault();const fd=Object.fromEntries(new FormData(form));
@@ -971,7 +1009,10 @@ function openPatient(id){
     if(words(fd.notas)>100){toast('Las notas tienen más de 100 palabras');return}
     const segv=n=>sh.querySelector(`[data-seg="${n}"] .on`).dataset.v;
     const slots=F.slots.filter(s=>s.hora).map(s=>({dia:+s.dia,hora:s.hora}));
-    const np=Object.assign(p,{nombre:fd.nombre.trim(),telefono:fd.telefono.trim(),dni:fd.dni.trim(),ruc:fd.ruc.trim(),emNombre:fd.emNombre.trim(),emTel:fd.emTel.trim(),notas:fd.notas.trim(),primeraGratis:!!fd.primeraGratis,modalidad:segv('modalidad'),pago:segv('pago'),inicio:fd.inicio||t});
+    const edad=fd.edad===''?'':Math.max(0,Math.round(+fd.edad));
+    if(String(edad)!==String(edadHoy(p)??'')){p.edad=edad;p.edadFecha=edad===''?'':t}
+    if(edad!==''&&edad<18&&fd.grupoWA.trim()&&!waGrupo(fd.grupoWA)){toast('Ese enlace no parece de un grupo de WhatsApp (chat.whatsapp.com/…).');return}
+    const np=Object.assign(p,{nombre:fd.nombre.trim(),telefono:fd.telefono.trim(),pa1Nombre:fd.pa1Nombre.trim(),pa1Tel:fd.pa1Tel.trim(),pa2Nombre:fd.pa2Nombre.trim(),pa2Tel:fd.pa2Tel.trim(),grupoWA:fd.grupoWA.trim(),msgA:edad!==''&&edad<18&&msgAToc?segv('msgA'):(p.msgA||''),dni:fd.dni.trim(),ruc:fd.ruc.trim(),emNombre:fd.emNombre.trim(),emTel:fd.emTel.trim(),notas:fd.notas.trim(),primeraGratis:!!fd.primeraGratis,modalidad:segv('modalidad'),pago:segv('pago'),inicio:fd.inicio||t});
     const changedH=JSON.stringify(slots.map(s=>[s.dia,s.hora]).sort())!==F.orig;
     const desde=isNew?np.inicio:(fd.hDesde||t);
     if((isNew||changedH)&&slots.length&&!await checkWeekly(isNew?'__new':id,slots,desde))return;
