@@ -454,7 +454,7 @@ const safeName=s=>String(s||'archivo').replace(/[\\/:*?"<>|]/g,'').trim()||'arch
 // capacitor.js (solo dentro de la app de Android) agrega Capacitor.registerPlugin; sin él, se sigue como web.
 let NATIVE=false,Nat=null;
 try{if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.registerPlugin){
-  const R=n=>Capacitor.registerPlugin(n);Nat={fs:R('Filesystem'),share:R('Share'),settings:R('NativeSettings'),target:R('CapacitorShareTarget')};NATIVE=true}}catch(_){NATIVE=false;Nat=null}
+  const R=n=>Capacitor.registerPlugin(n);Nat={fs:R('Filesystem'),share:R('Share'),settings:R('NativeSettings'),target:R('CapacitorShareTarget'),pw:R('SavePassword')};NATIVE=true}}catch(_){NATIVE=false;Nat=null}
 const blob64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
 async function nativeShareFile(blob,name,text,onProg){
   // Por partes, para que los respaldos grandes (con audios) no saturen la memoria.
@@ -496,10 +496,10 @@ const A={};
 const OJO_VER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const OJO_TAPAR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.4 0-10-7-10-7a18 18 0 0 1 4.1-5.1M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-2.2 3.2"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M2 2l20 20"/></svg>';
 function ojitos(root){(root||document).querySelectorAll('input[type=password]:not([data-ojo])').forEach(i=>{i.dataset.ojo='1';const w=document.createElement('div');w.className='pw-wrap';i.parentNode.insertBefore(w,i);w.appendChild(i);
-  const b=document.createElement('button');b.type='button';b.className='ojo';b.setAttribute('aria-label','Mostrar contraseña');b.innerHTML=OJO_VER;w.appendChild(b);
+  const b=document.createElement('button');b.type='button';b.className='ojo';b.setAttribute('aria-label','Mostrar contraseña');b.innerHTML=OJO_TAPAR;w.appendChild(b);
   b.addEventListener('mousedown',e=>e.preventDefault());
-  if(i.form)i.form.addEventListener('submit',()=>{i.type='password';b.innerHTML=OJO_VER},true);
-  b.addEventListener('click',()=>{const ver=i.type==='password';i.type=ver?'text':'password';b.innerHTML=ver?OJO_TAPAR:OJO_VER;b.setAttribute('aria-label',ver?'Ocultar contraseña':'Mostrar contraseña')})})}
+  if(i.form)i.form.addEventListener('submit',()=>{i.type='password';b.innerHTML=OJO_TAPAR},true);
+  b.addEventListener('click',()=>{const ver=i.type==='password';i.type=ver?'text':'password';b.innerHTML=ver?OJO_VER:OJO_TAPAR;b.setAttribute('aria-label',ver?'Ocultar contraseña':'Mostrar contraseña')})})}
 new MutationObserver(()=>ojitos()).observe(document.documentElement,{childList:true,subtree:true});
 A.appSettings=()=>openAppSettings();
 document.addEventListener('click',e=>{if(e.target.matches&&e.target.matches('input[type=file]'))return;const t=e.target.closest('[data-act]');if(!t)return;const f=A[t.dataset.act];if(f)f(t,e)});
@@ -1330,6 +1330,7 @@ function vConfig(){
   <div class="card stack">
     <div><label class="f">Bloquear la app tras</label><div class="seg">${[1,5,15,30].map(m=>`<button class="${+cfg('bloqueo')===m?'on':''}" data-act="cfgLock" data-v="${m}">${m} min</button>`).join('')}</div><div class="muted small" style="margin-top:6px">Sin usarla o en segundo plano. Al volver te pide la contraseña.</div></div>
     <button class="btn ghost" data-act="pwChange">Cambiar contraseña</button>
+    ${NATIVE?`<button class="btn ghost" data-act="pwGestor">Guardar contraseña en Google o Proton Pass</button>`:''}
     <button class="btn ghost" data-act="lockNow">${MI.lock} Bloquear ahora</button>
     <div class="muted small" id="stInfo"></div>
   </div>
@@ -1438,8 +1439,16 @@ A.pwChange=()=>{
   const sh=sheet(`<h2>Cambiar contraseña</h2><form class="stack" id="pwF" style="margin-top:14px"><div><label class="f">Contraseña actual</label><input class="in" type="password" id="pw0" autocomplete="current-password"></div><div><label class="f">Nueva contraseña</label><input class="in" type="password" id="pw1" autocomplete="new-password"></div><div><label class="f">Repite la nueva</label><input class="in" type="password" id="pw2" autocomplete="new-password"></div><div class="muted small">Mínimo 8 caracteres. Los respaldos anteriores siguen abriéndose con la contraseña que tenían.</div><button class="btn primary">Cambiar</button><button type="button" class="btn ghost" data-act="closeSheet">Cancelar</button></form>`);
   $('#pwF',sh).addEventListener('submit',async e=>{e.preventDefault();const a=$('#pw0').value,b=$('#pw1').value,c=$('#pw2').value;
     if(b.length<8){toast('La nueva contraseña debe tener al menos 8 caracteres');return}if(b!==c){toast('Las contraseñas nuevas no coinciden');return}
-    try{await Vault.changePw(a,b);closeSheet();toast('Contraseña cambiada')}catch(err){toast(err.message==='badpw'?'La contraseña actual no es correcta':'No se pudo cambiar')}});
+    try{await Vault.changePw(a,b);closeSheet();toast('Contraseña cambiada');guardarPwGestor(b)}catch(err){toast(err.message==='badpw'?'La contraseña actual no es correcta':'No se pudo cambiar')}});
 };
+
+/* ---- Guardar la contraseña en el gestor del teléfono (Google, Proton Pass…) ---- */
+async function guardarPwGestor(pw,avisar){if(!NATIVE||!Nat||!Nat.pw||!pw)return false;
+  try{await Nat.pw.promptDialog({username:'Froid',password:pw});try{localStorage.setItem('froid-pw-ofrecida','1')}catch(_){}if(avisar)toast('Contraseña guardada en tu gestor.');return true}
+  catch(e){try{localStorage.setItem('froid-pw-ofrecida','1')}catch(_){}if(avisar)toast('No se guardó. Revisa que tengas un gestor de contraseñas activo en Ajustes del teléfono.');return false}}
+A.pwGestor=async()=>{const pw=await askPw('Guardar en tu gestor','Escribe tu contraseña de Froid. El teléfono te preguntará dónde guardarla (Google, Proton Pass u otro gestor).','Continuar');if(!pw)return;closeSheet();
+  let ok=false;try{ok=await Vault.verify(pw)}catch(_){}if(!ok){toast('Esa no es tu contraseña de Froid.');return}guardarPwGestor(pw,true)};
+A.pwLeer=async()=>{if(!NATIVE||!Nat||!Nat.pw)return;try{const r=await Nat.pw.readPassword();if(r&&r.password){const i=$('#lkP');i.value=r.password;$('#lkF').requestSubmit()}}catch(_){toast('No encontré una contraseña guardada para Froid.')}};
 
 /* ============ Bloqueo ============ */
 let lockMode='unlock',hiddenAt=0,idleT=null;
@@ -1463,7 +1472,7 @@ function vLock(){
     <button class="btn primary" id="lkGo">Crear y entrar</button>
     <div class="link small filebtn" style="text-align:center;padding:6px 0"><span>¿Ya tienes un respaldo? Restaurarlo</span><input type="file" data-restore="setup"></div>`
   :`<div><label class="f">Contraseña</label><input class="in" type="password" id="lkP" name="password" autocomplete="current-password" autofocus></div>
-    <button class="btn primary" id="lkGo">Entrar</button><div class="small" id="lkE" style="color:var(--bad);text-align:center;min-height:18px"></div>`}
+    <button class="btn primary" id="lkGo">Entrar</button>${NATIVE?`<button type="button" class="link small" data-act="pwLeer" style="display:block;margin:0 auto">Usar contraseña guardada</button>`:''}<div class="small" id="lkE" style="color:var(--bad);text-align:center;min-height:18px"></div>`}
   </form></div>`;
 }
 function bindLock(){
@@ -1472,11 +1481,11 @@ function bindLock(){
     if(lockMode==='setup'){
       if(pw.length<8){toast('La contraseña debe tener al menos 8 caracteres');return}if(pw!==$('#lkP2').value){toast('Las contraseñas no coinciden');return}
       b.disabled=true;b.textContent='Creando…';
-      try{await Vault.create(pw);loadInto({cfg:{nombre:$('#lkN').value.trim()}});await persistNow();await afterUnlock();toast('¡Listo! Tu consulta está protegida.')}catch(err){b.disabled=false;b.textContent='Crear y entrar';toast('No se pudo crear. Inténtalo otra vez.')}
+      try{await Vault.create(pw);loadInto({cfg:{nombre:$('#lkN').value.trim()}});await persistNow();await afterUnlock();toast('¡Listo! Tu consulta está protegida.');guardarPwGestor(pw)}catch(err){b.disabled=false;b.textContent='Crear y entrar';toast('No se pudo crear. Inténtalo otra vez.')}
       return;
     }
     if(!pw)return;b.disabled=true;b.textContent='Abriendo…';
-    try{await Vault.unlock(pw);loadInto(await Vault.loadState());await afterUnlock()}
+    try{await Vault.unlock(pw);loadInto(await Vault.loadState());await afterUnlock();let of=null;try{of=localStorage.getItem('froid-pw-ofrecida')}catch(_){}if(!of)guardarPwGestor(pw)}
     catch(err){b.disabled=false;b.textContent='Entrar';const el=$('#lkE');if(el)el.textContent=err.message==='badpw'?'Contraseña incorrecta':'No se pudo abrir. Inténtalo otra vez.';$('#lkP').value='';$('#lkP').focus()}
   });
   if(lockMode==='unlock')setTimeout(()=>{const i=$('#lkP');i&&i.focus()},200);
