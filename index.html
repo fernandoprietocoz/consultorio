@@ -585,8 +585,8 @@ function vPend(){
   <button class="fab" data-act="pendNew" aria-label="Nuevo pendiente">${ICON.plus}</button>`;
 }
 A.pendTab=t=>{ui.pendTab=t.dataset.t;render()};
-A.pendCheck=async t=>{const x=S.pend[t.dataset.id];if(!x)return;const row=t.closest('.pd-row');if(row)row.classList.toggle('done');
-  await new Promise(r=>setTimeout(r,x.hecho?0:450));const d=clone(x);if(d.hecho)delete d.hecho;else d.hecho=new Date().toISOString();await setDoc('pendientes/'+x.id,d);if(d.hecho)toast('¡Hecho! Lo encuentras en "Hechos".')};
+A.pendCheck=async t=>{const x=S.pend[t.dataset.id];if(!x)return;const enFicha=!!t.closest('.sheet');const row=t.closest('.pd-row');if(row)row.classList.toggle('done');
+  await new Promise(r=>setTimeout(r,x.hecho?0:450));const d=clone(x);if(d.hecho)delete d.hecho;else d.hecho=new Date().toISOString();await setDoc('pendientes/'+x.id,d);if(enFicha&&x.pid&&S.pac[x.pid])openPatient(x.pid);if(d.hecho)toast('¡Hecho! Lo encuentras en "Hechos".')};
 A.pendNew=t=>openPend(null,t&&t.dataset&&t.dataset.pid);
 A.pendEdit=t=>openPend(t.dataset.id);
 function openPend(id,pid){
