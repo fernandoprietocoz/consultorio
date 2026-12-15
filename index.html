@@ -172,6 +172,7 @@ h1,h2,h3{margin:0;letter-spacing:-.01em}
 
 /* Forms */
 label.f{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:6px}
+.pw-wrap{position:relative}.pw-wrap .in{padding-right:50px}.ojo{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;border:0;background:none;color:var(--ind);display:grid;place-items:center;cursor:pointer;padding:0}.ojo svg{width:22px;height:22px}
 .in{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:#fff;padding:0 14px;outline:none;font-size:15px}
 textarea.in{height:auto;min-height:96px;padding:12px 14px;resize:vertical}
 .in:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(31,99,224,.14)}
@@ -491,6 +492,15 @@ async function saveFile(blob,name,opts={}){
 
 /* ============ Interfaz: utilidades ============ */
 const A={};
+/* Ojito: muestra u oculta cualquier contraseña mientras se escribe */
+const OJO_VER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const OJO_TAPAR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.4 0-10-7-10-7a18 18 0 0 1 4.1-5.1M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-2.2 3.2"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M2 2l20 20"/></svg>';
+function ojitos(root){(root||document).querySelectorAll('input[type=password]:not([data-ojo])').forEach(i=>{i.dataset.ojo='1';const w=document.createElement('div');w.className='pw-wrap';i.parentNode.insertBefore(w,i);w.appendChild(i);
+  const b=document.createElement('button');b.type='button';b.className='ojo';b.setAttribute('aria-label','Mostrar contraseña');b.innerHTML=OJO_VER;w.appendChild(b);
+  b.addEventListener('mousedown',e=>e.preventDefault());
+  if(i.form)i.form.addEventListener('submit',()=>{i.type='password';b.innerHTML=OJO_VER},true);
+  b.addEventListener('click',()=>{const ver=i.type==='password';i.type=ver?'text':'password';b.innerHTML=ver?OJO_TAPAR:OJO_VER;b.setAttribute('aria-label',ver?'Ocultar contraseña':'Mostrar contraseña')})})}
+new MutationObserver(()=>ojitos()).observe(document.documentElement,{childList:true,subtree:true});
 A.appSettings=()=>openAppSettings();
 document.addEventListener('click',e=>{if(e.target.matches&&e.target.matches('input[type=file]'))return;const t=e.target.closest('[data-act]');if(!t)return;const f=A[t.dataset.act];if(f)f(t,e)});
 function toast(m){document.querySelectorAll('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
@@ -1444,15 +1454,15 @@ function lockNow(){
 function vLock(){
   const setup=lockMode==='setup';
   return `<div class="lock"><img class="logo" src="img/logo-vertical.svg" alt="Froid, tu administrador psicoterapéutico"><h1>${setup?'¡Hola! Soy Froid, tu practicante.':'Te estaba esperando.'}</h1>
-  <form class="lock-card stack" id="lkF" autocomplete="off">
+  <form class="lock-card stack" id="lkF" action="#" method="post"><input type="text" name="username" autocomplete="username" value="Froid" readonly tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
   ${setup?`<div class="small" style="color:var(--ink2)">Antes de empezar, crea una contraseña. Todo lo que guardes quedará cifrado en este teléfono: solo tú podrás abrirlo.</div>
     <div><label class="f">¿Cómo te llamas? (para el saludo)</label><input class="in" id="lkN" autocomplete="given-name"></div>
-    <div><label class="f">Contraseña (mínimo 8 caracteres)</label><input class="in" type="password" id="lkP" autocomplete="new-password"></div>
+    <div><label class="f">Contraseña (mínimo 8 caracteres)</label><input class="in" type="password" id="lkP" name="password" autocomplete="new-password"></div>
     <div><label class="f">Repítela</label><input class="in" type="password" id="lkP2" autocomplete="new-password"></div>
     <div class="alert warn small"><b>Anótala en un lugar seguro.</b> Si la olvidas no hay forma de recuperar los datos: ni yo ni nadie puede abrirlos.</div>
     <button class="btn primary" id="lkGo">Crear y entrar</button>
     <div class="link small filebtn" style="text-align:center;padding:6px 0"><span>¿Ya tienes un respaldo? Restaurarlo</span><input type="file" data-restore="setup"></div>`
-  :`<div><label class="f">Contraseña</label><input class="in" type="password" id="lkP" autocomplete="current-password" autofocus></div>
+  :`<div><label class="f">Contraseña</label><input class="in" type="password" id="lkP" name="password" autocomplete="current-password" autofocus></div>
     <button class="btn primary" id="lkGo">Entrar</button><div class="small" id="lkE" style="color:var(--bad);text-align:center;min-height:18px"></div>`}
   </form></div>`;
 }
