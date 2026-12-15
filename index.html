@@ -244,10 +244,10 @@ textarea.in{height:auto;min-height:96px;padding:12px 14px;resize:vertical}
 .hero .top{background:transparent;backdrop-filter:none;position:relative}
 .hero .muted{color:#5E5F85}
 .hero .bubble,.hero .bubble::before{background:var(--card)}
-.menu-item.m1{background:var(--pink)}.menu-item.m2{background:var(--peachS)}.menu-item.m3{background:var(--apri)}.menu-item.m4{background:var(--pinkM)}
+.menu-item.m1{background:var(--pink)}.menu-item.m2{background:var(--peachS)}.menu-item.m3{background:var(--apri)}.m4{background:var(--pinkM)}.pd-lines{background:var(--card);margin:0 10px 10px;border-radius:14px;padding:8px 12px}
 .bubble .aviso{margin-top:7px;padding-top:7px;border-top:1px dashed var(--line);font-size:13.5px}
 .pd-home .pd-line{font-size:13.5px;line-height:1.4;color:var(--ink2);padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pd-home .pd-line:first-of-type{margin-top:6px}.pd-home .pd-line b{color:var(--ind)}
+.pd-home .pd-line b{color:var(--ind)}
 .pd-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.pd-row:first-child{border-top:0}
 .pd-c{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--ind);background:transparent;display:grid;place-items:center;cursor:pointer;padding:0;margin-top:1px;color:#fff}
 .pd-c svg{width:15px;height:15px;opacity:0}.pd-row.done .pd-c{background:var(--ind)}.pd-row.done .pd-c svg{opacity:1}
@@ -558,13 +558,12 @@ function vMenu(){
       <div class="row between"><b>Hoy</b><span class="muted small">${hechas&&quedan?`${quedan===1?'Queda':'Quedan'} ${quedan} de ${hoy.length}`:ses(hoy.length)}</span></div>
       ${hoy.length?`<div class="today-list">${hoy.map(o=>`<div class="r" data-act="openSes" data-k="${esc(o.key)}" style="cursor:pointer${pasada(o)?';opacity:.5':''}"><b style="width:78px;white-space:nowrap">${fmtH(o.hora)}</b><span class="dot ${o.modalidad==='virtual'?'vir':'pres'}"></span><span class="grow">${esc(o.p.nombre)}</span></div>`).join('')}</div>`:`<div class="muted small" style="margin-top:6px">No tienes sesiones hoy.</div>`}
     </div>
-    ${(()=>{const pe=pendAbiertos();if(!pe.length)return'';const max=4;
-      return `<div class="card pd-home" data-act="go" data-to="pendientes" style="cursor:pointer"><div class="row between"><b>Pendientes</b><span class="muted small">${pe.length} por hacer ›</span></div>
-      ${pe.slice(0,max).map(x=>`<div class="pd-line"><b>${esc(pendQuien(x))}</b> · ${esc(x.texto)}</div>`).join('')}${pe.length>max?`<div class="pd-line muted">y ${pe.length-max} más…</div>`:''}</div>`})()}
     <div class="card menu-item m1" data-act="go" data-to="calendario"><div class="ico">${ICON.mCal}</div><div class="grow"><h3>Calendario</h3><div class="muted small">Semana y día con tus pacientes</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
     <div class="card menu-item m2" data-act="go" data-to="pacientes"><div class="ico">${ICON.mPac}</div><div class="grow"><h3>Pacientes</h3><div class="muted small">${Object.values(S.pac).filter(p=>estadoPac(p,t)==='activo').length} activos${Object.values(S.pac).some(p=>estadoPac(p,t)==='pausa')?` · ${Object.values(S.pac).filter(p=>estadoPac(p,t)==='pausa').length} en pausa`:''}</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
     <div class="card menu-item m3" data-act="go" data-to="cuentas"><div class="ico">${ICON.mCta}</div><div class="grow"><h3>Cuentas</h3><div class="muted small">Por cobrar · Por pagar · Recibos</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
-    <div class="card menu-item m4" data-act="go" data-to="pendientes"><div class="ico">${ICON.mPend}</div><div class="grow"><h3>Pendientes</h3><div class="muted small">${(n=>n?`${n} por hacer`:'Nada pendiente')(pendAbiertos().length)}</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
+    ${(()=>{const pe=pendAbiertos();const max=4;
+      return `<div class="card m4 pd-home" data-act="go" data-to="pendientes" style="cursor:pointer;padding:0"><div class="menu-item"><div class="ico">${ICON.mPend}</div><div class="grow"><h3>Pendientes</h3><div class="muted small">${pe.length?`${pe.length} por hacer`:'Nada pendiente'}</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
+      ${pe.length?`<div class="pd-lines">${pe.slice(0,max).map(x=>`<div class="pd-line"><b>${esc(pendQuien(x))}</b> · ${esc(x.texto)}</div>`).join('')}${pe.length>max?`<div class="pd-line muted">y ${pe.length-max} más…</div>`:''}</div>`:''}</div>`})()}
   </div>`;
 }
 A.goRecibos=()=>{ui.cuentasTab='recibos';ui.recMes=mesKey(today());location.hash='cuentas'};
