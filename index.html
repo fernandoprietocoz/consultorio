@@ -246,7 +246,7 @@ textarea.in{height:auto;min-height:96px;padding:12px 14px;resize:vertical}
 .hero .muted{color:#5E5F85}
 .hero .bubble,.hero .bubble::before{background:var(--card)}
 .menu-item.m1{background:var(--pink)}.menu-item.m2{background:var(--peachS)}.menu-item.m3{background:var(--apri)}.m4{background:var(--pinkM)}.pd-lines{background:var(--card);margin:0 10px 10px;border-radius:14px;padding:8px 12px}
-.pd-home .pd-line.aviso{white-space:normal}
+.pd-home .r{font-size:14.5px;color:var(--ink2)}.pd-home .r b{color:var(--ind)}.pd-one{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pd-home .pd-line{font-size:13.5px;line-height:1.4;color:var(--ink2);padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pd-home .pd-line b{color:var(--ind)}
 .pd-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.pd-row:first-child{border-top:0}
@@ -256,6 +256,9 @@ textarea.in{height:auto;min-height:96px;padding:12px 14px;resize:vertical}
 .pd-who{font-size:12.5px;font-weight:700;color:var(--ind);letter-spacing:.01em}.pd-t{font-size:15px;line-height:1.35;margin-top:1px}
 .pd-meta{font-size:12px;color:var(--mut);margin-top:3px}
 .pd-pick{display:flex;flex-wrap:wrap;gap:8px}.pd-pick button{border:1px solid var(--line);background:var(--card);border-radius:999px;height:38px;padding:0 14px;font-weight:600;font-size:14px;cursor:pointer;color:var(--ink)}
+.pd-grip{flex:none;width:36px;height:44px;margin:-8px -8px 0 0;display:grid;place-items:center;color:var(--mut);touch-action:none;cursor:grab}.pd-grip svg,.pd-gi svg{width:20px;height:20px}.pd-gi{display:inline-block;vertical-align:-5px;color:var(--mut)}
+.pd-row{transition:transform .15s;background:var(--card)}.pd-row.drag{transition:none;position:relative;z-index:5;box-shadow:0 8px 20px rgba(0,0,0,.12);border-radius:12px}
+.pd-c.wa{border:0;background:#25D366;color:#fff}.pd-c.wa svg{opacity:1;width:16px;height:16px}.pd-pick button:disabled{opacity:.45}
 .pd-pick button.on{background:var(--ind);border-color:transparent;color:#fff}
 .menu-item .ico{background:var(--card);box-shadow:none}
 .menu-item .muted{color:#5E5F85}
@@ -322,6 +325,7 @@ const ICON={
  tap:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 22c-3 0-5-2-5.6-4.6L5.2 13a1.3 1.3 0 0 1 2.3-1.2L9.5 15V6.5a1.5 1.5 0 0 1 3 0V12a1.5 1.5 0 0 1 3 .3V13a1.5 1.5 0 0 1 3 .4v.6a1.4 1.4 0 0 1 2.6.7V17c0 2.8-2.4 5-5.4 5z"/><path d="M6.5 5L5 4M15.5 5L17 4M11 2.2V1"/></svg>',
  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>',
  mPend:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="10" r="3"/><path d="M7.6 10l1 1 1.9-2"/><path d="M15 10h10"/><circle cx="9" cy="18" r="3"/><path d="M15 18h10"/><circle cx="9" cy="26" r="3"/><path d="M15 26h7"/></svg>',
+ wa:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.2-1.2-.2-.2-.4-.3z"/></svg>',
  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
  x:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
@@ -529,6 +533,7 @@ function render(){
   app.innerHTML=v()+(S.err?`<div class="wrap" style="margin-top:12px"><div class="alert warn">${esc(S.err)}</div></div>`:'');
   bindFiles(app);hydrate(app);
   if(r==='pacientes')bindSearch();
+  if(r==='pendientes')bindPendDrag();
   if(r==='config')storageInfo();
 }
 
@@ -571,50 +576,107 @@ function vMenu(){
     <div class="card menu-item m1" data-act="go" data-to="calendario"><div class="ico">${ICON.mCal}</div><div class="grow"><h3>Calendario</h3><div class="muted small">Semana y día con tus pacientes</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
     <div class="card menu-item m2" data-act="go" data-to="pacientes"><div class="ico">${ICON.mPac}</div><div class="grow"><h3>Pacientes</h3><div class="muted small">${Object.values(S.pac).filter(p=>estadoPac(p,t)==='activo').length} activos${Object.values(S.pac).some(p=>estadoPac(p,t)==='pausa')?` · ${Object.values(S.pac).filter(p=>estadoPac(p,t)==='pausa').length} en pausa`:''}</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
     <div class="card menu-item m3" data-act="go" data-to="cuentas"><div class="ico">${ICON.mCta}</div><div class="grow"><h3>Cuentas</h3><div class="muted small">Por cobrar · Por pagar · Recibos</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
-    ${(()=>{const pe=pendAbiertos();const max=4;
-      return `<div class="card m4 pd-home" data-act="go" data-to="pendientes" style="cursor:pointer;padding:0"><div class="menu-item"><div class="ico">${ICON.mPend}</div><div class="grow"><h3>Pendientes</h3><div class="muted small">${pe.length?`${pe.length} por hacer`:'Nada pendiente'}</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
-      ${pe.length||avisos.length?`<div class="pd-lines">${avisos.map(x=>`<div class="pd-line aviso"><b>Recordatorio</b> · ${x}</div>`).join('')}${pe.slice(0,max).map(x=>`<div class="pd-line"><b>${esc(pendQuien(x))}</b> · ${esc(x.texto)}</div>`).join('')}${pe.length>max?`<div class="pd-line muted">y ${pe.length-max} más…</div>`:''}</div>`:''}</div>`})()}
+    <div class="card menu-item m4" data-act="go" data-to="pendientes"><div class="ico">${ICON.mPend}</div><div class="grow"><h3>Pendientes y mensajes</h3><div class="muted small">${(n=>n?`${n} por hacer`:'Nada pendiente')(pendAbiertos().length)}</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
+    ${(()=>{const pe=pendAbiertos().slice(0,3);if(!pe.length&&!avisos.length)return'';
+      return `<div class="card pd-home"><div class="row between"><b>Pendientes</b><button class="link small" data-act="go" data-to="pendientes">Ver todos</button></div>
+      <div class="today-list">${avisos.map(x=>`<div class="r aviso"><span class="grow"><b>Recordatorio</b> · ${x}</span></div>`).join('')}${pe.map(x=>`<div class="r" data-act="go" data-to="pendientes" style="cursor:pointer"><span class="pd-one"><b>${esc(pendQuien(x))}</b> · ${esc(x.texto)}</span></div>`).join('')}</div></div>`})()}
   </div>`;
 }
 A.goRecibos=()=>{ui.cuentasTab='recibos';ui.recMes=mesKey(today());location.hash='cuentas'};
 
-/* ============ Pendientes ============ */
+/* ============ Pendientes y mensajes ============ */
 const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-function pendAbiertos(pid){return Object.values(S.pend).filter(x=>!x.hecho&&(pid===undefined||x.pid===pid)).sort((a,b)=>(b.creado||'').localeCompare(a.creado||''))}
-function pendQuien(x){return x.pid&&S.pac[x.pid]?first(S.pac[x.pid].nombre):'General'}
+const GRIP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg>';
+const ordenPend=(a,b)=>((a.orden??0)-(b.orden??0))||(b.creado||'').localeCompare(a.creado||'');
+function pendAbiertos(pid){return Object.values(S.pend).filter(x=>!x.hecho&&x.tipo!=='msg'&&(pid===undefined||x.pid===pid)).sort(ordenPend)}
+function pendQuien(x){if(x.tipo==='msg'){const n=(x.pids||[]).map(i=>S.pac[i]?first(S.pac[i].nombre):'').filter(Boolean);return 'Mensaje a '+(x.todos?'todos':n.join(', '))}return x.pid&&S.pac[x.pid]?first(S.pac[x.pid].nombre):'General'}
 function haceCuanto(iso){if(!iso)return'';const d=Math.round((parseD(today())-parseD(iso.slice(0,10)))/864e5);return d<=0?'hoy':d===1?'ayer':d<7?`hace ${d} días`:fmtShort(iso.slice(0,10))}
-function pendRow(x,sinNombre){return `<div class="pd-row${x.hecho?' done':''}"><button class="pd-c" data-act="pendCheck" data-id="${esc(x.id)}" aria-label="${x.hecho?'Marcar como pendiente':'Marcar como hecho'}">${CHECK}</button>
-  <div class="grow" data-act="pendEdit" data-id="${esc(x.id)}" style="cursor:pointer">${sinNombre?'':`<div class="pd-who">${esc(pendQuien(x))}</div>`}<div class="pd-t">${esc(x.texto)}</div><div class="pd-meta">${x.hecho?'Hecho '+haceCuanto(x.hecho):'Anotado '+haceCuanto(x.creado)}</div></div></div>`}
+function pendRow(x,sinNombre,mover){const msg=x.tipo==='msg';return `<div class="pd-row${x.hecho&&!msg?' done':''}${msg?' msg':''}" data-id="${esc(x.id)}">${msg?`<span class="pd-c wa">${ICON.wa}</span>`:`<button class="pd-c" data-act="pendCheck" data-id="${esc(x.id)}" aria-label="${x.hecho?'Marcar como pendiente':'Marcar como hecho'}">${CHECK}</button>`}
+  <div class="grow" ${msg?'':`data-act="pendEdit" data-id="${esc(x.id)}" style="cursor:pointer"`}>${sinNombre?'':`<div class="pd-who">${esc(pendQuien(x))}</div>`}<div class="pd-t">${esc(x.texto)}</div><div class="pd-meta">${msg?'Enviado '+haceCuanto(x.hecho):x.hecho?'Hecho '+haceCuanto(x.hecho):'Anotado '+haceCuanto(x.creado)}</div></div>${mover?`<span class="pd-grip" aria-label="Mover">${GRIP}</span>`:''}</div>`}
 function vPend(){
   const tab=ui.pendTab||'abiertos';const ab=pendAbiertos();
   const hechos=Object.values(S.pend).filter(x=>x.hecho).sort((a,b)=>b.hecho.localeCompare(a.hecho));
   const list=tab==='abiertos'?ab:hechos;
-  return topbar('Pendientes')+`<div class="tabs"><button class="${tab==='abiertos'?'on':''}" data-act="pendTab" data-t="abiertos">Por hacer${ab.length?' ('+ab.length+')':''}</button><button class="${tab==='hechos'?'on':''}" data-act="pendTab" data-t="hechos">Hechos</button></div>
-  <div class="wrap">${list.length?`<div class="card" style="padding:4px 16px">${list.map(x=>pendRow(x)).join('')}</div>`:tab==='abiertos'?froidEmpty('tranquilo','Nada pendiente','Cuando tengas algo que recordar de un paciente, anótalo con el botón +.'):froidEmpty('atento','Aún no hay hechos','Lo que marques con el círculo aparecerá aquí.')}</div>
-  <button class="fab" data-act="pendNew" aria-label="Nuevo pendiente">${ICON.plus}</button>`;
+  return topbar('Pendientes y mensajes')+`<div class="tabs"><button class="${tab==='abiertos'?'on':''}" data-act="pendTab" data-t="abiertos">Por hacer${ab.length?' ('+ab.length+')':''}</button><button class="${tab==='hechos'?'on':''}" data-act="pendTab" data-t="hechos">Hechos y enviados</button></div>
+  <div class="wrap">${tab==='abiertos'&&ab.length>1?`<div class="muted small" style="margin:0 2px 8px">Arrastra <span class="pd-gi">${GRIP}</span> para ordenarlos. Los 3 primeros salen en el Inicio.</div>`:''}
+  ${list.length?`<div class="card" id="pdList" style="padding:4px 16px">${list.map(x=>pendRow(x,0,tab==='abiertos')).join('')}</div>`:tab==='abiertos'?froidEmpty('tranquilo','Nada pendiente','Con el botón + anotas un pendiente o mandas un mensaje.'):froidEmpty('atento','Aún no hay nada aquí','Lo que marques como hecho y los mensajes que envíes aparecerán aquí.')}</div>
+  <button class="fab" data-act="pendNew" aria-label="Nuevo">${ICON.plus}</button>`;
 }
+/* Arrastrar para ordenar */
+function bindPendDrag(){const L=$('#pdList');if(!L)return;
+  L.querySelectorAll('.pd-grip').forEach(g=>g.addEventListener('pointerdown',ev=>{ev.preventDefault();const row=g.closest('.pd-row');const rows=[...L.querySelectorAll('.pd-row')];
+    const y0=ev.clientY;const r0=row.getBoundingClientRect();row.classList.add('drag');g.setPointerCapture(ev.pointerId);let idx=rows.indexOf(row);
+    const mid=rows.map(r=>{const b=r.getBoundingClientRect();return b.top+b.height/2});
+    const move=e=>{const dy=e.clientY-y0;row.style.transform=`translateY(${dy}px)`;const c=r0.top+r0.height/2+dy;let n=0;mid.forEach((m,i)=>{if(rows[i]!==row&&c>m)n++});
+      idx=n;let j=0;rows.forEach(r=>{if(r===row)return;const sh=(j>=n?1:0)-(rows.indexOf(r)>rows.indexOf(row)?1:0);r.style.transform=sh?`translateY(${sh*r0.height}px)`:'';j++})};
+    const up=async()=>{g.removeEventListener('pointermove',move);g.removeEventListener('pointerup',up);g.removeEventListener('pointercancel',up);
+      const order=rows.filter(r=>r!==row);order.splice(idx,0,row);rows.forEach(r=>{r.style.transform='';r.classList.remove('drag')});
+      const ids=order.map(r=>r.dataset.id);const ch=ids.filter((id,i)=>S.pend[id]&&S.pend[id].orden!==i);if(!ch.length){render();return}
+      ids.forEach((id,i)=>{if(S.pend[id])S.pend[id].orden=i});changed();try{await persistNow()}catch(_){}};
+    g.addEventListener('pointermove',move);g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up)}))}
 A.pendTab=t=>{ui.pendTab=t.dataset.t;render()};
 A.pendCheck=async t=>{const x=S.pend[t.dataset.id];if(!x)return;const enFicha=!!t.closest('.sheet');const row=t.closest('.pd-row');if(row)row.classList.toggle('done');
-  await new Promise(r=>setTimeout(r,x.hecho?0:450));const d=clone(x);if(d.hecho)delete d.hecho;else d.hecho=new Date().toISOString();await setDoc('pendientes/'+x.id,d);if(enFicha&&x.pid&&S.pac[x.pid])openPatient(x.pid);if(d.hecho)toast('¡Hecho! Lo encuentras en "Hechos".')};
+  await new Promise(r=>setTimeout(r,x.hecho?0:450));const d=clone(x);if(d.hecho)delete d.hecho;else d.hecho=new Date().toISOString();await setDoc('pendientes/'+x.id,d);if(enFicha&&x.pid&&S.pac[x.pid])openPatient(x.pid);if(d.hecho)toast('¡Hecho! Lo encuentras en "Hechos y enviados".')};
 A.pendNew=t=>openPend(null,t&&t.dataset&&t.dataset.pid);
 A.pendEdit=t=>openPend(t.dataset.id);
-function openPend(id,pid){
-  const x=id?S.pend[id]:{texto:'',pid:pid||ui.pendLast||''};const t=today();
-  const ps=Object.values(S.pac).filter(p=>estadoPac(p,t)!=='alta').sort((a,b)=>a.nombre.localeCompare(b.nombre));
+const pacsActivos=()=>{const t=today();return Object.values(S.pac).filter(p=>estadoPac(p,t)!=='alta').sort((a,b)=>a.nombre.localeCompare(b.nombre))};
+function openPend(id,pid,modo){
+  const x=id?S.pend[id]:{texto:'',pid:pid||''};const ps=pacsActivos();
+  modo=id?'pend':(modo||'pend');
   let sel=id?x.pid||'':(pid||null);
-  const sh=sheet(`<div class="row between"><h2>${id?'Pendiente':'Nuevo pendiente'}</h2><button class="icon-btn" data-act="closeSheet" aria-label="Cerrar">${ICON.x}</button></div>
-  <div class="stack" style="margin-top:10px">
+  const sh=sheet(`<div class="row between"><h2>${id?'Pendiente':'Nuevo'}</h2><button class="icon-btn" data-act="closeSheet" aria-label="Cerrar">${ICON.x}</button></div>
+  ${id?'':`<div class="seg" style="margin-top:12px"><button class="${modo==='pend'?'on':''}" data-act="pendModo" data-m="pend"${pid?` data-pid="${esc(pid)}"`:''}>Pendiente</button><button class="${modo==='msg'?'on':''}" data-act="pendModo" data-m="msg"${pid?` data-pid="${esc(pid)}"`:''}>Mensaje</button></div>`}
+  <div class="stack" style="margin-top:12px">
     <div><label class="f">¿Qué tienes que recordar?</label><textarea class="in" id="pdT" placeholder="Ej.: me confirma si movemos la sesión del jueves">${esc(x.texto)}</textarea></div>
     <div><label class="f">¿Para qué paciente es?</label><div class="pd-pick" id="pdP">${ps.map(p=>`<button type="button" data-v="${esc(p.id)}" class="${sel===p.id?'on':''}">${esc(first(p.nombre))}</button>`).join('')}<button type="button" data-v="" class="${sel===''?'on':''}">General</button></div></div>
     <button class="btn primary" id="pdOk">${id?'Guardar':'Agregar pendiente'}</button>
     ${id?`<button class="btn ghost" id="pdDel">Borrar</button>`:''}
   </div>`);
+  if(modo==='msg'){openMsg(sh,pid);return}
   sh.querySelector('#pdP').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sel=b.dataset.v;sh.querySelectorAll('#pdP button').forEach(z=>z.classList.toggle('on',z===b))});
   sh.querySelector('#pdOk').addEventListener('click',async()=>{const tx=sh.querySelector('#pdT').value.trim();if(!tx){toast('Escribe el pendiente.');return}if(sel===null){toast('Elige para qué paciente es.');return}
-    const d=id?clone(x):{creado:new Date().toISOString()};d.texto=tx;if(sel)d.pid=sel;else delete d.pid;ui.pendLast=sel;closeSheet();await setDoc('pendientes/'+(id||newId()),d)});
+    const d=id?clone(x):{creado:new Date().toISOString(),orden:Math.min(0,...Object.values(S.pend).filter(z=>!z.hecho).map(z=>z.orden??0))-1};d.texto=tx;if(sel)d.pid=sel;else delete d.pid;closeSheet();await setDoc('pendientes/'+(id||newId()),d)});
   const del=sh.querySelector('#pdDel');if(del)del.addEventListener('click',async()=>{closeSheet();await delDoc('pendientes/'+id)});
   if(!id)setTimeout(()=>sh.querySelector('#pdT').focus(),250);
 }
+A.pendModo=t=>openPend(null,t.dataset.pid,t.dataset.m);
+/* ---- Mensajes por WhatsApp, uno por paciente, saludando por su nombre ---- */
+function waNum(tel){let d=String(tel||'').replace(/[^\d]/g,'');if(!d)return'';if(d.startsWith('00'))d=d.slice(2);if(d.length===9&&d[0]==='9')d='51'+d;return d.length>=8?d:''}
+const conNombre=(tx,p)=>tx.replace(/\(\s*nombre\s*\)/gi,first(p.nombre));
+function openMsg(sh,pid){
+  const ps=pacsActivos();const sel=new Set(pid?[pid]:[]);
+  const box=sh.querySelector('.stack');
+  box.innerHTML=`<div><label class="f">Mensaje</label><textarea class="in" id="msT" style="min-height:120px">Hola (nombre), </textarea>
+    <div class="muted small" style="margin-top:6px">Donde escribas <b>(nombre)</b> irá el nombre de cada paciente. Cada uno lo recibe por separado en WhatsApp.</div></div>
+    <div><div class="row between"><label class="f" style="margin:0">¿Para quién?</label><button type="button" class="link small" id="msAll">Todos</button></div>
+    <div class="pd-pick" id="msP" style="margin-top:8px">${ps.map(p=>{const ok=!!waNum(p.telefono);return `<button type="button" data-v="${esc(p.id)}" class="${sel.has(p.id)?'on':''}" ${ok?'':'disabled title="Sin teléfono en su ficha"'}>${esc(first(p.nombre))}${ok?'':' · sin número'}</button>`}).join('')}</div></div>
+    <div class="muted small" id="msPrev"></div>
+    <button class="btn primary" id="msGo">${ICON.wa.replace('<svg','<svg width="18"')} Enviar por WhatsApp</button>`;
+  const prev=()=>{const tx=$('#msT',sh).value;const p=ps.find(q=>sel.has(q.id));$('#msPrev',sh).innerHTML=p?`Así le llegará a ${esc(first(p.nombre))}: <i>${esc(conNombre(tx,p))}</i>`:'';
+    $('#msGo',sh).lastChild.textContent=sel.size>1?` Enviar a ${sel.size} pacientes`:' Enviar por WhatsApp';
+    const con=ps.filter(p=>waNum(p.telefono));$('#msAll',sh).textContent=con.length&&con.every(p=>sel.has(p.id))?'Quitar todos':'Todos'};
+  $('#msP',sh).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const v=b.dataset.v;sel.has(v)?sel.delete(v):sel.add(v);b.classList.toggle('on',sel.has(v));prev()});
+  $('#msAll',sh).addEventListener('click',()=>{const con=ps.filter(p=>waNum(p.telefono));const all=con.every(p=>sel.has(p.id));sel.clear();if(!all)con.forEach(p=>sel.add(p.id));sh.querySelectorAll('#msP button').forEach(b=>b.classList.toggle('on',sel.has(b.dataset.v)));prev()});
+  $('#msT',sh).addEventListener('input',prev);prev();
+  $('#msGo',sh).addEventListener('click',async()=>{const tx=$('#msT',sh).value.trim();if(!tx||/^hola \(nombre\),?$/i.test(tx)){toast('Escribe el mensaje.');return}if(!sel.size){toast('Elige al menos un paciente.');return}
+    const cola=ps.filter(p=>sel.has(p.id));const todos=cola.length>1&&cola.length===ps.filter(p=>waNum(p.telefono)).length;
+    const rid=newId();await setDoc('pendientes/'+rid,{tipo:'msg',texto:tx,pids:cola.map(p=>p.id),todos:todos||undefined,creado:new Date().toISOString(),hecho:new Date().toISOString()});
+    ui.envio={tx,cola:cola.map(p=>p.id),i:0,rid};enviarSiguiente()});
+  setTimeout(()=>{const t=$('#msT',sh);if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},250);
+}
+function abrirWA(num,texto){const q=encodeURIComponent(texto);if(NATIVE){location.href=`whatsapp://send?phone=${num}&text=${q}`}else window.open(`https://wa.me/${num}?text=${q}`,'_blank','noopener')}
+function enviarSiguiente(){const E=ui.envio;if(!E)return;if(!Vault.unlocked()){ui.envio=null;return}
+  if(E.i>=E.cola.length){ui.envio=null;closeSheet();toast(E.cola.length>1?`Listo: mensaje enviado a ${E.cola.length} pacientes.`:'Listo: mensaje enviado.');return}
+  const p=S.pac[E.cola[E.i]];if(!p){E.i++;return enviarSiguiente()}
+  const n=E.cola.length;
+  sheet(`<h2>Enviando por WhatsApp</h2><p class="muted">${n>1?`${E.i+1} de ${n} · `:''}<b>${esc(first(p.nombre))}</b></p><div class="pbar"><div style="width:${Math.round(E.i/n*100)}%"></div></div>
+    <p class="small muted">Se abre WhatsApp con el mensaje escrito para ${esc(first(p.nombre))}. Toca enviar ahí y vuelve a Froid: ${n>1?'sigo con el siguiente solo.':'listo.'}</p>
+    <div class="stack"><button class="btn primary" id="evGo">Abrir WhatsApp</button><button class="btn ghost" id="evStop">${n>1?'Detener el envío':'Cancelar'}</button></div>`).parentNode.querySelector('.sheet-bg').removeAttribute('data-act');
+  const go=()=>{E.fuera=true;E.i++;abrirWA(waNum(p.telefono),conNombre(E.tx,p))};
+  $('#evGo').onclick=go;$('#evStop').onclick=()=>{ui.envio=null;closeSheet();const R=S.pend[E.rid];if(R){if(!E.i)delDoc('pendientes/'+E.rid);else{const d=clone(R);d.pids=E.cola.slice(0,E.i);delete d.todos;setDoc('pendientes/'+E.rid,d)}}toast(E.i?`Se envió a ${E.i} de ${n}.`:'Envío cancelado.')};
+  if(E.i===0||E.auto)setTimeout(()=>{if(ui.envio===E&&!E.fuera)go()},E.i===0?300:900);
+}
+document.addEventListener('visibilitychange',()=>{const E=ui.envio;if(document.visibilityState==='visible'&&E&&E.fuera){E.fuera=false;E.auto=true;setTimeout(enviarSiguiente,250)}});
 
 /* ============ Calendario ============ */
 function vCal(){
