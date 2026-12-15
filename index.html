@@ -245,7 +245,7 @@ textarea.in{height:auto;min-height:96px;padding:12px 14px;resize:vertical}
 .hero .muted{color:#5E5F85}
 .hero .bubble,.hero .bubble::before{background:var(--card)}
 .menu-item.m1{background:var(--pink)}.menu-item.m2{background:var(--peachS)}.menu-item.m3{background:var(--apri)}.m4{background:var(--pinkM)}.pd-lines{background:var(--card);margin:0 10px 10px;border-radius:14px;padding:8px 12px}
-.bubble .aviso{margin-top:7px;padding-top:7px;border-top:1px dashed var(--line);font-size:13.5px}
+.pd-home .pd-line.aviso{white-space:normal}
 .pd-home .pd-line{font-size:13.5px;line-height:1.4;color:var(--ink2);padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pd-home .pd-line b{color:var(--ind)}
 .pd-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.pd-row:first-child{border-top:0}
@@ -552,7 +552,7 @@ function vMenu(){
   const avisos=[!S.cfg.ultimoRespaldo||(Date.now()-new Date(S.cfg.ultimoRespaldo))>7*864e5?(`${S.cfg.ultimoRespaldo?'Hace más de una semana que no respaldas.':'Aún no tienes un respaldo.'} <button class="link" data-act="go" data-to="config">Respaldar en Proton Drive</button>`):'',parseD(t).getDate()===15&&Object.values(S.pac).some(p=>p.pago==='quincenal'&&(!p.fin||p.fin>=t))?(`Hoy es 15: toca cobrar la quincena a ${esc(Object.values(S.pac).filter(p=>p.pago==='quincenal'&&(!p.fin||p.fin>=t)).map(p=>first(p.nombre)).join(', '))}. <button class="link" data-act="go" data-to="cuentas">Ver cuentas</button>`):'',fin?(`Fin de mes: ¿emitimos los recibos en SUNAT? <button class="link" data-act="goRecibos">Ver recibos</button>`):''].filter(Boolean);
   return `<div class="hero"><div class="top" style="padding-bottom:0"><div class="grow"></div><button class="icon-btn" data-act="go" data-to="config" aria-label="Configuración">${ICON.gear}</button></div>
   <div class="hello"><div class="muted">${esc(fmtLong(t))}</div><h2>Hola${cfg('nombre')?', '+esc(cfg('nombre')):''}</h2></div>
-    <div class="wrap" style="margin-top:6px">${say(saludo[0],saludo[1]+avisos.map(x=>`<div class="aviso">${x}</div>`).join(''))}</div></div>
+    <div class="wrap" style="margin-top:6px">${say(saludo[0],saludo[1])}</div></div>
   <div class="wrap stack" style="margin-top:14px">
     <div class="card">
       <div class="row between"><b>Hoy</b><span class="muted small">${hechas&&quedan?`${quedan===1?'Queda':'Quedan'} ${quedan} de ${hoy.length}`:ses(hoy.length)}</span></div>
@@ -563,7 +563,7 @@ function vMenu(){
     <div class="card menu-item m3" data-act="go" data-to="cuentas"><div class="ico">${ICON.mCta}</div><div class="grow"><h3>Cuentas</h3><div class="muted small">Por cobrar · Por pagar · Recibos</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
     ${(()=>{const pe=pendAbiertos();const max=4;
       return `<div class="card m4 pd-home" data-act="go" data-to="pendientes" style="cursor:pointer;padding:0"><div class="menu-item"><div class="ico">${ICON.mPend}</div><div class="grow"><h3>Pendientes</h3><div class="muted small">${pe.length?`${pe.length} por hacer`:'Nada pendiente'}</div></div>${ICON.next.replace('<svg','<svg width="20"')}</div>
-      ${pe.length?`<div class="pd-lines">${pe.slice(0,max).map(x=>`<div class="pd-line"><b>${esc(pendQuien(x))}</b> · ${esc(x.texto)}</div>`).join('')}${pe.length>max?`<div class="pd-line muted">y ${pe.length-max} más…</div>`:''}</div>`:''}</div>`})()}
+      ${pe.length||avisos.length?`<div class="pd-lines">${avisos.map(x=>`<div class="pd-line aviso"><b>Recordatorio</b> · ${x}</div>`).join('')}${pe.slice(0,max).map(x=>`<div class="pd-line"><b>${esc(pendQuien(x))}</b> · ${esc(x.texto)}</div>`).join('')}${pe.length>max?`<div class="pd-line muted">y ${pe.length-max} más…</div>`:''}</div>`:''}</div>`})()}
   </div>`;
 }
 A.goRecibos=()=>{ui.cuentasTab='recibos';ui.recMes=mesKey(today());location.hash='cuentas'};
