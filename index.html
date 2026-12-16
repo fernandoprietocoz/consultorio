@@ -539,7 +539,7 @@ function render(){
 
 /* ============ Bienvenida ============ */
 function vWelcome(){
-  const n=cfg('nombre');const hr=new Date().getHours();
+  const n=first(cfg('nombre'));const hr=new Date().getHours();
   const sal=hr<12?'¡Buenos días':hr<19?'¡Buenas tardes':'¡Buenas noches';
   return `<div class="welcome" data-act="enter">
     <div class="bubble">${sal}${n?', '+esc(n):''}! Pasa, te estaba esperando.</div>
@@ -566,7 +566,7 @@ function vMenu(){
     :['atento',`Te ${quedan===1?'queda':'quedan'} ${ses(quedan)} hoy. Yo llevo las cuentas.`];
   const avisos=[!S.cfg.ultimoRespaldo||(Date.now()-new Date(S.cfg.ultimoRespaldo))>7*864e5?(`${S.cfg.ultimoRespaldo?'Hace más de una semana que no respaldas.':'Aún no tienes un respaldo.'} <button class="link" data-act="go" data-to="config">Respaldar en Proton Drive</button>`):'',parseD(t).getDate()===15&&Object.values(S.pac).some(p=>p.pago==='quincenal'&&(!p.fin||p.fin>=t))?(`Hoy es 15: toca cobrar la quincena a ${esc(Object.values(S.pac).filter(p=>p.pago==='quincenal'&&(!p.fin||p.fin>=t)).map(p=>first(p.nombre)).join(', '))}. <button class="link" data-act="go" data-to="cuentas">Ver cuentas</button>`):'',fin?(`Fin de mes: ¿emitimos los recibos en SUNAT? <button class="link" data-act="goRecibos">Ver recibos</button>`):''].filter(Boolean);
   return `<div class="hero"><div class="top" style="padding-bottom:0"><div class="grow"></div><button class="icon-btn" data-act="go" data-to="config" aria-label="Configuración">${ICON.gear}</button></div>
-  <div class="hello"><div class="muted">${esc(fmtLong(t))}</div><h2>Hola${cfg('nombre')?', '+esc(cfg('nombre')):''}</h2></div>
+  <div class="hello"><div class="muted">${esc(fmtLong(t))}</div><h2>Hola${cfg('nombre')?', '+esc(first(cfg('nombre'))):''}</h2></div>
     <div class="wrap" style="margin-top:6px">${say(saludo[0],saludo[1])}</div></div>
   <div class="wrap stack" style="margin-top:14px">
     <div class="card">
