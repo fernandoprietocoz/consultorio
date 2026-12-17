@@ -1586,7 +1586,7 @@ function vLock(){
     <button class="btn primary" id="lkGo">Crear y entrar</button>
     <div class="link small filebtn" style="text-align:center;padding:6px 0"><span>¿Ya tienes un respaldo? Restaurarlo</span><input type="file" data-restore="setup"></div>`
   :`<div><label class="f">Contraseña</label><input class="in" type="password" id="lkP" name="password" autocomplete="current-password" autofocus></div>
-    <button class="btn primary" id="lkGo">Entrar</button>${NATIVE?`<button type="button" class="link small" data-act="pwLeer" style="display:block;margin:0 auto">Usar contraseña guardada</button>`:''}<div class="small" id="lkE" style="color:var(--bad);text-align:center;min-height:18px"></div>`}
+    <button class="btn primary" id="lkGo">Entrar</button><div class="small" id="lkE" style="color:var(--bad);text-align:center;min-height:18px"></div>${NATIVE?`<button type="button" class="link small" data-act="pwLeer" style="display:block;margin:30px auto 4px">Usar contraseña guardada</button>`:''}`}
   </form></div>`;
 }
 function bindLock(){
