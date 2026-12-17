@@ -1264,16 +1264,27 @@ A.matRec=async t=>{
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){micHelp(pid,e);return}
   const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg;codecs=opus'].find(m=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))||'';
   const rec=new MediaRecorder(stream,mime?{mimeType:mime}:{});const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  const t0=Date.now();ui.recording=true;
-  const sh=sheet(`<h2>Grabando reflexión</h2><div class="muted">${esc(S.pac[pid].nombre)} · ${esc(fmtLong(fecha))}</div>
-    <div class="row" style="justify-content:center;gap:10px;margin:28px 0"><span class="recdot"></span><span class="big" id="recT">0:00</span></div>
-    <div class="stack"><button class="btn primary" id="recStop">Detener y guardar</button><button class="btn ghost" id="recCancel">Descartar</button></div>`);
+  const canPause=typeof rec.pause==='function'&&typeof rec.resume==='function';
+  let acc=0,since=Date.now(),paused=false,done=false;ui.recording=true;
+  const elapsed=()=>acc+(paused?0:Date.now()-since);
+  const sh=sheet(`<h2 id="recH">Grabando reflexión</h2><div class="muted">${esc(S.pac[pid].nombre)} · ${esc(fmtLong(fecha))}</div>
+    <div class="row" style="justify-content:center;gap:10px;margin:28px 0"><span class="recdot" id="recDot"></span><span class="big" id="recT">0:00</span></div>
+    <div class="stack">${canPause?`<button class="btn primary" id="recPause">❚❚ Pausar</button>`:''}
+    <button class="btn ${canPause?'ghost':'primary'}" id="recStop">Guardar</button><button class="btn ghost" id="recCancel">Descartar</button></div>`);
   sh.parentNode.querySelector('.sheet-bg').removeAttribute('data-act');
-  const iv=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);const el=$('#recT');if(el)el.textContent=`${Math.floor(s/60)}:${pad(s%60)}`},500);
-  const stop=save=>{clearInterval(iv);rec.onstop=async()=>{stream.getTracks().forEach(x=>x.stop());ui.recording=false;
+  const show=()=>{const s=Math.floor(elapsed()/1000);const el=$('#recT');if(el)el.textContent=`${Math.floor(s/60)}:${pad(s%60)}`};
+  const iv=setInterval(show,500);
+  const togglePause=()=>{if(done)return;const b=$('#recPause',sh),dot=$('#recDot',sh),h=$('#recH',sh);
+    try{if(!paused){rec.pause();acc+=Date.now()-since;paused=true;b.textContent='● Reanudar';h.textContent='En pausa';dot.style.animation='none';dot.style.opacity='.35'}
+      else{rec.resume();since=Date.now();paused=false;b.textContent='❚❚ Pausar';h.textContent='Grabando reflexión';dot.style.animation='';dot.style.opacity=''}}catch(_){toast('No se pudo pausar.')}
+    show()};
+  const stop=async save=>{if(done)return;
+    if(!save&&elapsed()>5000&&!(await ask('¿Descartar la grabación?','Se borrará lo que grabaste. No se puede recuperar.',[{t:'Descartar',v:true,cls:'danger'},{t:'Seguir grabando',v:false,cls:'primary'}]).catch(()=>true))){return}
+    done=true;clearInterval(iv);rec.onstop=async()=>{stream.getTracks().forEach(x=>x.stop());ui.recording=false;
     if(save&&chunks.length){const type=(rec.mimeType||'audio/webm').split(';')[0];const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';const d=new Date();
       try{await addMat(pid,fecha,new Blob(chunks,{type}),`Reflexión ${fmtShort(fecha)} ${pad(d.getHours())}.${pad(d.getMinutes())}.${ext}`);toast('Hmm… guardé tu nota de voz.')}catch(e){dbFail(e)}}
     openClinical(pid)};try{rec.stop()}catch(_){openClinical(pid)}};
+  if(canPause)$('#recPause',sh).onclick=togglePause;
   $('#recStop',sh).onclick=()=>stop(true);$('#recCancel',sh).onclick=()=>stop(false);
   rec.start(1000);
 };
